@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>看海過日子 POS</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="海龜燒 POS">
+<meta name="theme-color" content="#f5ead8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&family=LXGW+WenKai+TC:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand"><span class="brand-name">看海過日子</span><span id="clock" class="clock"></span></div>
+    <div id="tabs" class="tabs"></div>
+  </header>
+
+  <!-- 點單 -->
+  <div id="orderScreen" class="order-screen">
+    <main id="products" class="products"></main>
+    <aside class="cart">
+      <div class="cart-head">
+        <div class="row"><span class="cart-title">訂單 <span id="orderNo" class="num accent"></span></span><button id="clearBtn" class="link-btn" data-action="clearCart" hidden>清空</button></div>
+        <input id="customer" class="pill-input" placeholder="顧客暱稱或號碼牌" autocomplete="off">
+      </div>
+      <div id="lines" class="lines"></div>
+      <div class="cart-foot">
+        <div class="sub-row"><span id="countText"></span><span id="subText"></span></div>
+        <div class="disc-row"><button id="discBtn" class="disc-btn" data-action="toggleDisc"></button><span id="discText" class="disc-text"></span></div>
+        <div id="discPanel" class="disc-panel" hidden>
+          <span id="discChips" class="disc-chips"></span>
+          <input id="discInput" class="pill-input small" inputmode="numeric" pattern="[0-9]*" placeholder="自訂" autocomplete="off">
+        </div>
+        <div class="total-row"><span class="kai bold total-label">合計</span><span id="totalText" class="num total"></span></div>
+        <button id="payBtn" class="primary-btn" data-action="openCheckout">現金結帳</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 今日統計 -->
+  <div id="statsScreen" class="stats-screen" hidden>
+    <div class="stats-left">
+      <div id="kpis" class="kpis"></div>
+      <div class="card">
+        <div class="card-title">時段分佈</div>
+        <div id="hours" class="hours"></div>
+      </div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">口味銷量（隻）</div><div id="flavorStats" class="flavor-stats"></div></div>
+        <div class="card"><div class="card-title">商品銷量</div><div id="productStats"></div></div>
+      </div>
+    </div>
+    <div class="stats-right">
+      <div class="card sage">
+        <div class="card-title sage-title">現金對帳</div>
+        <label class="kv">開店零用金<input id="float" class="pill-input num-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+        <div class="kv"><span>現金收入</span><span id="cashIn"></span></div>
+        <div class="kv"><span>折抵合計</span><span id="sDisc"></span></div>
+        <div class="kv strong"><span>錢櫃應有</span><span id="cashExpect"></span></div>
+        <label class="kv">實點現金<input id="counted" class="pill-input num-input" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"></label>
+        <div id="diff" class="diff"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">最近訂單</div>
+        <div id="recent"></div>
+        <button class="link-btn reset" data-action="resetDay">清除今日資料</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal"></div>
+  <div id="checkout"></div>
+  <div id="toast"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
