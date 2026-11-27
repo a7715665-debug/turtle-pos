@@ -41,7 +41,10 @@
           <input id="discInput" class="pill-input small" inputmode="numeric" pattern="[0-9]*" placeholder="自訂" autocomplete="off">
         </div>
         <div class="total-row"><span class="kai bold total-label">合計</span><span id="totalText" class="num total"></span></div>
-        <button id="payBtn" class="primary-btn" data-action="openCheckout">現金結帳</button>
+        <div class="pay-row">
+          <button id="payBtn" class="primary-btn" data-action="openCheckout" data-m="cash">現金結帳</button>
+          <button id="transferBtn" class="secondary-btn" data-action="openCheckout" data-m="transfer">匯款</button>
+        </div>
       </div>
     </aside>
   </div>
@@ -65,6 +68,7 @@
         <div class="card-title sage-title">現金對帳</div>
         <label class="kv">開店零用金<input id="float" class="pill-input num-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
         <div class="kv"><span>現金收入</span><span id="cashIn"></span></div>
+        <div class="kv"><span>匯款收入（不在錢櫃）</span><span id="transferIn"></span></div>
         <div class="kv"><span>折抵合計</span><span id="sDisc"></span></div>
         <div class="kv strong"><span>錢櫃應有</span><span id="cashExpect"></span></div>
         <label class="kv">實點現金<input id="counted" class="pill-input num-input" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"></label>
@@ -104,6 +108,7 @@
     <div class="stats-right">
       <div class="card">
         <div class="card-title">每日明細</div>
+        <div id="mPay" class="pay-split"></div>
         <div id="mDaily" class="daily"></div>
       </div>
       <div class="card sage">

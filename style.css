@@ -81,6 +81,20 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .primary-btn{height:60px;border:0;border-radius:999px;background:var(--accent);color:var(--bg);font-family:var(--kai);font-weight:700;font-size:22px}
 .primary-btn:active{background:var(--a700)}
 .primary-btn.dim{opacity:.4}
+.pay-row{display:flex;gap:8px}
+.pay-row .primary-btn{flex:1}
+.secondary-btn{height:60px;min-width:104px;border-radius:999px;border:2px solid var(--accent);background:transparent;color:var(--a700);font-family:var(--kai);font-weight:700;font-size:20px}
+.secondary-btn:active{background:var(--a200)}
+.secondary-btn.dim{opacity:.4}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface);margin-right:auto}
+.seg button{border:0;border-radius:999px;padding:8px 18px;background:transparent;font-weight:700;font-size:16px}
+.seg button.on{background:var(--text);color:var(--bg)}
+.co-box .v.ref{letter-spacing:.12em}
+.co-box .v .ph{color:var(--n400)}
+.co-hint{font-size:14px;color:var(--n700);text-align:center;padding:14px 0 4px}
+.pay-tag{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;background:#d6e9ee;color:#1f4f5c;font-size:12px;font-weight:700;vertical-align:1px}
+.pay-split{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--n700);margin:-4px 0 6px}
+.pay-split b{color:var(--text)}
 
 /* stats */
 .stats-screen{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-content:start}
@@ -223,7 +237,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .co-sheet{width:760px;display:grid;grid-template-columns:1fr 340px;gap:28px}
 .co-left{display:flex;flex-direction:column;gap:14px}
 .co-head{display:flex;align-items:center;gap:10px}
-.co-title{font-family:var(--kai);font-weight:700;font-size:28px;margin-right:auto}
+.co-title{font-family:var(--kai);font-weight:700;font-size:28px}
 .co-box{background:var(--n100);border-radius:24px;padding:16px 20px;display:flex;flex-direction:column;gap:2px}
 .co-box .k{font-size:14px;color:var(--n700)}
 .co-box .v{font-family:var(--num);font-size:44px;line-height:1.1}
@@ -256,3 +270,5 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 @media (max-width:760px){
   .two-col{grid-template-columns:1fr}
 }
+.co-head .close{margin-left:auto}
+.co-head .seg{margin:0 0 0 8px}

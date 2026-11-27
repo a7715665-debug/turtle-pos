@@ -164,7 +164,8 @@ const actions = {
   clearCart: () => { S.cart = []; S.discount = 0; S.customer = ''; },
   toggleDisc: () => { S.discOpen = !S.discOpen; },
   disc: d => { const v = +d.v; S.discount = S.discount === v ? 0 : v; },
-  openCheckout: () => { if (S.cart.length) S.checkout = {tendered: ''}; },
+  openCheckout: d => { if (S.cart.length) S.checkout = {tendered: '', method: d.m === 'transfer' ? 'transfer' : 'cash', ref: ''}; },
+  coMethod: d => { S.checkout.method = d.m; },
   // 口味選擇
   mClose: () => { S.modal = null; },
   mSlot: d => { S.modal.picks.splice(+d.i, 1); },
@@ -189,20 +190,27 @@ const actions = {
   // 結帳
   coClose: () => { S.checkout = null; },
   key: d => {
-    const cur = S.checkout.tendered;
+    const c = S.checkout;
+    if (c.method === 'transfer') { // 鍵盤輸入匯款帳號末五碼
+      if (d.k === '⌫') c.ref = c.ref.slice(0, -1); else c.ref = (c.ref + d.k).slice(0, 5);
+      return;
+    }
+    const cur = c.tendered;
     if (d.k === '⌫') S.checkout.tendered = cur.slice(0, -1);
     else if ((cur + d.k).length <= 6) S.checkout.tendered = (cur === '' || cur === '0') ? d.k.replace(/^0+/, '') || '' : cur + d.k;
   },
   quick: d => { S.checkout.tendered = d.v; },
   coPay: () => {
     const {priced, sub, total} = totals();
-    const t = parseInt(S.checkout.tendered || '0', 10); if (t < total) return;
+    const c = S.checkout; const isT = c.method === 'transfer';
+    const t = isT ? total : parseInt(c.tendered || '0', 10); if (t < total) return;
     const now = new Date(); const change = t - total;
     const order = withDate({no: nextNo(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
-      customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime()}, S.day);
+      customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime(),
+      pay: isT ? 'transfer' : 'cash', ...(isT && c.ref ? {ref: c.ref} : {})}, S.day);
     S.all.push(order); DB.put([order]);
     S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
-    S.toast = {kind: 'done', no: order.no, change: $(change), name: order.customer};
+    S.toast = {kind: 'done', no: order.no, change: $(change), name: order.customer, transfer: isT};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3200);
   },
   resetDay: () => {
@@ -318,16 +326,19 @@ function renderOrder(priced, sub, total) {
   setInput('discInput', S.discount ? String(S.discount) : '');
   el('totalText').textContent = $(total);
   el('payBtn').classList.toggle('dim', !S.cart.length);
+  el('transferBtn').classList.toggle('dim', !S.cart.length);
 }
 
 // 統計彙總（今日、月份、單日共用）
 function agg(list) {
-  const pc = {}, fc = {}, prev = {}, oc = {}; let rev = 0, disc = 0;
-  list.forEach(x => { rev += x.total; disc += x.discount; x.items.forEach(l => {
+  const pc = {}, fc = {}, prev = {}, oc = {}; let rev = 0, disc = 0, cash = 0, transfer = 0, nT = 0;
+  list.forEach(x => { rev += x.total; disc += x.discount;
+    if (x.pay === 'transfer') { transfer += x.total; nT++; } else cash += x.total;
+    x.items.forEach(l => {
     pc[l.pid] = (pc[l.pid] || 0) + l.qty; prev[l.pid] = (prev[l.pid] || 0) + l.line;
     (l.flavors || []).forEach(f => fc[f] = (fc[f] || 0) + l.qty);
     if (l.opt) { const o = oc[l.pid] = oc[l.pid] || {}; o[l.opt] = (o[l.opt] || 0) + l.qty; } }); });
-  return {rev, disc, n: list.length, avg: list.length ? Math.round(rev / list.length) : 0, turtles: ((pc.turtle2 || 0) + (pc.home5 || 0)) * 2, pc, fc, prev, oc};
+  return {rev, disc, n: list.length, avg: list.length ? Math.round(rev / list.length) : 0, turtles: ((pc.turtle2 || 0) + (pc.home5 || 0)) * 2, pc, fc, prev, oc, cash, transfer, nT};
 }
 const kpiHtml = rows => rows.map(([k, v, hero, d]) => `<div class="kpi${hero ? ' hero' : ''}"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`).join('');
 function flavorHtml(a) { return barsHtml(FLAVORS.map(f => ({name: f.name, n: a.fc[f.id] || 0}))); }
@@ -348,7 +359,7 @@ function productHtml(a) {
     .map(p => `<div class="prow"><span class="pn">${p.name}</span><span class="pq">×${p.n}</span><span class="pr">${$(p.rev)}</span></div>`).join('');
 }
 const orderRow = x => `<div class="rrow tap" data-action="orderOpen" data-id="${esc(x.id)}">
-    <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${$(x.total)}</span>
+    <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${x.pay === 'transfer' ? '<span class="pay-tag">匯款</span>' : ''}${$(x.total)}</span>
     <span></span><span class="rsum">${x.items.map(l => P[l.pid].name + (l.qty > 1 ? '×' + l.qty : '')).join('、')}${x.discount ? `（折抵 ${$(x.discount)}）` : ''}</span></div>`;
 
 function renderStats() {
@@ -366,10 +377,11 @@ function renderStats() {
   el('productStats').innerHTML = productHtml(a);
   el('optStats').innerHTML = optStatsHtml(a);
 
-  const expect = S.float + a.rev;
+  const expect = S.float + a.cash;
   setInput('float', String(S.float));
   setInput('counted', S.counted);
-  el('cashIn').textContent = $(a.rev);
+  el('cashIn').textContent = $(a.cash);
+  el('transferIn').textContent = a.nT ? `${$(a.transfer)}（${a.nT} 筆）` : '$0';
   el('sDisc').textContent = $(a.disc);
   el('cashExpect').textContent = $(expect);
   const counted = parseInt(S.counted, 10); const diff = isNaN(counted) ? null : counted - expect;
@@ -411,6 +423,7 @@ function renderMonth() {
     ['平均客單', $(a.avg), false, open.length ? `日均營收 ${$(Math.round(a.rev / open.length))}` : ''],
     ['海龜售出（隻）', a.turtles, false, pa.turtles ? `上月 ${pa.turtles} 隻` : ''],
   ]);
+  el('mPay').innerHTML = a.n ? `<span>現金 <b>${$(a.cash)}</b>（${a.n - a.nT} 筆）</span><span>匯款 <b>${$(a.transfer)}</b>（${a.nT} 筆）</span>` : '';
   const maxD = Math.max(1, ...byDay.map(x => x.v)); const td = today();
   el('mDays').innerHTML = byDay.map(x => `<button class="day${x.n ? '' : ' none'}" ${x.n ? `data-action="dayOpen" data-date="${x.date}"` : 'disabled'}>
     <div class="dbar${x.v === maxD && x.v ? ' max' : ''}" style="height:${Math.round(x.v / maxD * 150)}px"></div>
@@ -455,14 +468,14 @@ const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${
 function exportCsv() {
   const o = monthOrders(S.month).sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no);
   if (!o.length) { alert('這個月沒有訂單可以匯出'); return; }
-  const head = ['日期', '時間', '單號', '顧客', '品項', '件數', '小計', '折抵', '合計', '收款', '找零'];
+  const head = ['日期', '時間', '單號', '顧客', '品項', '件數', '小計', '折抵', '合計', '付款方式', '收款', '找零', '匯款末五碼'];
   const rows = o.map(x => [x.date, x.time, pad3(x.no), x.customer, x.items.map(l => lineLabel(l) + '×' + l.qty + (l.free ? `(送${l.free})` : '')).join('；'),
-    x.items.reduce((s, l) => s + l.qty, 0), x.subtotal, x.discount, x.total, x.paid, x.change]);
+    x.items.reduce((s, l) => s + l.qty, 0), x.subtotal, x.discount, x.total, x.pay === 'transfer' ? '匯款' : '現金', x.paid, x.change, x.ref || '']);
   const a = agg(o);
   rows.push([], ['商品', '數量', '營收'], ...PRODUCTS.map(p => [p.name, a.pc[p.id] || 0, a.prev[p.id] || 0]));
   rows.push([], ['海龜燒口味', '隻數'], ...FLAVORS.map(f => [f.name, a.fc[f.id] || 0]));
   OPT_PRODUCTS.forEach(p => rows.push([], [p.name + '口味', '支數'], ...p.opts.map(o => [o.name, (a.oc[p.id] || {})[o.id] || 0])));
-  rows.push([], ['本月營收', a.rev], ['訂單數', a.n], ['折抵合計', a.disc]);
+  rows.push([], ['本月營收', a.rev], ['現金收入', a.cash], ['匯款收入', a.transfer], ['訂單數', a.n], ['匯款筆數', a.nT], ['折抵合計', a.disc]);
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
   saveFile(`海龜燒POS-${S.month}.csv`, csv, 'text/csv');
 }
@@ -534,22 +547,34 @@ function renderModal() {
 function renderCheckout(total) {
   const c = S.checkout; const box = el('checkout');
   if (!c) { box.innerHTML = ''; return; }
-  const t = parseInt(c.tendered || '0', 10); const change = t - total;
-  const qs = [{label: '剛好', v: total}]; [100, 500, 1000].forEach(v => { if (v >= total) qs.push({label: $(v), v}); });
-  if (total > 1000) qs.push({label: $(Math.ceil(total / 100) * 100), v: Math.ceil(total / 100) * 100});
-  const changeText = c.tendered ? (change >= 0 ? $(change) : '還差 ' + $(-change)) : '—';
-  box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet co-sheet">
-    <div class="co-left">
-      <div class="co-head"><span class="co-title">現金結帳</span><button class="close" data-action="coClose">×</button></div>
-      <div class="co-box due"><span class="k">應收</span><span class="v">${$(total)}</span></div>
+  const isT = c.method === 'transfer';
+  const seg = `<div class="seg">${[['cash', '現金'], ['transfer', '匯款']].map(([m, n]) =>
+    `<button class="${c.method === m ? 'on' : ''}" data-action="coMethod" data-m="${m}">${n}</button>`).join('')}</div>`;
+  const keys = `<div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k => `<button data-action="key" data-k="${k}"${isT && k === '00' ? ' disabled style="visibility:hidden"' : ''}>${k}</button>`).join('')}</div>`;
+  let left, right;
+  if (isT) {
+    left = `<div class="co-box due"><span class="k">應收（請客人匯款）</span><span class="v">${$(total)}</span></div>
+      <div class="co-box"><span class="k">匯款帳號末五碼（選填，方便之後對帳）</span><span class="v ref">${c.ref ? esc(c.ref) : '<span class="ph">—————</span>'}</span></div>
+      <div class="note">確認客人的匯款已經入帳，或看過轉帳成功畫面後，再按完成。</div>
+      <button class="primary-btn" data-action="coPay">已確認收到匯款</button>`;
+    right = `<div class="co-hint">用鍵盤輸入末五碼</div>${keys}`;
+  } else {
+    const t = parseInt(c.tendered || '0', 10); const change = t - total;
+    const qs = [{label: '剛好', v: total}]; [100, 500, 1000].forEach(v => { if (v >= total) qs.push({label: $(v), v}); });
+    if (total > 1000) qs.push({label: $(Math.ceil(total / 100) * 100), v: Math.ceil(total / 100) * 100});
+    const changeText = c.tendered ? (change >= 0 ? $(change) : '還差 ' + $(-change)) : '—';
+    left = `<div class="co-box due"><span class="k">應收</span><span class="v">${$(total)}</span></div>
       <div class="co-box"><span class="k">收款</span><span class="v">${c.tendered ? $(t) : '$0'}</span></div>
       <div class="co-box chg"><span class="k">找零</span><span class="v${change >= 0 && c.tendered ? ' ok' : ''}">${changeText}</span></div>
-      <button class="primary-btn${t >= total ? '' : ' dim'}" data-action="coPay">完成收款</button>
+      <button class="primary-btn${t >= total ? '' : ' dim'}" data-action="coPay">完成收款</button>`;
+    right = `<div class="quick">${qs.map(q => `<button class="${t === q.v && c.tendered ? 'on' : ''}" data-action="quick" data-v="${q.v}">${q.label}</button>`).join('')}</div>${keys}`;
+  }
+  box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet co-sheet">
+    <div class="co-left">
+      <div class="co-head"><span class="co-title">結帳</span>${seg}<button class="close" data-action="coClose">×</button></div>
+      ${left}
     </div>
-    <div class="co-right">
-      <div class="quick">${qs.map(q => `<button class="${t === q.v && c.tendered ? 'on' : ''}" data-action="quick" data-v="${q.v}">${q.label}</button>`).join('')}</div>
-      <div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k => `<button data-action="key" data-k="${k}">${k}</button>`).join('')}</div>
-    </div></div></div>`;
+    <div class="co-right">${right}</div></div></div>`;
 }
 
 function itemDetail(l) {
@@ -573,7 +598,9 @@ function renderOrderModal() {
       <div class="kv"><span>小計</span><span>${$(o.subtotal)}</span></div>
       ${o.discount ? `<div class="kv"><span>折抵</span><span>−${$(o.discount)}</span></div>` : ''}
       <div class="kv strong"><span>合計</span><span>${$(o.total)}</span></div>
-      <div class="kv"><span>收款 / 找零</span><span>${$(o.paid)} / ${$(o.change)}</span></div>
+      ${o.pay === 'transfer'
+        ? `<div class="kv"><span>收款方式</span><span>匯款${o.ref ? `（末五碼 ${esc(o.ref)}）` : ''}</span></div>`
+        : `<div class="kv"><span>現金收款 / 找零</span><span>${$(o.paid)} / ${$(o.change)}</span></div>`}
     </div>
     <button class="danger-btn" data-action="orderDelete">刪除這筆訂單</button>
   </div></div>`;
@@ -586,7 +613,7 @@ function renderToast() {
   if (!t) { box.innerHTML = ''; return; }
   box.innerHTML = t.kind === 'del'
     ? `<div class="toast"><span>已刪除 <b>${pad3(t.no)}</b>（${$(t.order.total)}）</span><button class="undo-btn" data-action="undoDelete">復原</button></div>`
-    : `<div class="toast"><span class="tno">${pad3(t.no)}</span><span>${esc(t.name)} 已完成</span><span>找零 <b>${t.change}</b></span></div>`;
+    : `<div class="toast"><span class="tno">${pad3(t.no)}</span><span>${esc(t.name)} 已完成</span>${t.transfer ? '<span>匯款收款</span>' : `<span>找零 <b>${t.change}</b></span>`}</div>`;
 }
 
 function render() {
