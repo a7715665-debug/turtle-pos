@@ -25,7 +25,7 @@ const PRODUCTS = [
     opts:[{id:'plain',name:'原味'},{id:'plum',name:'梅子'},{id:'strawberry',name:'草莓'},{id:'grape',name:'葡萄'},{id:'peach',name:'水蜜桃'},{id:'mango',name:'芒果'},{id:'pomegranate',name:'石榴'}]},
 ];
 const P = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
-const GROUPS = ['海龜燒', '飲品', '手作甜點', '甜品'];
+const GROUPS = ['海龜燒', '飲品', '甜品', '手作甜點'];
 const optName = (pid, id) => (P[pid].opts || []).find(o => o.id === id)?.name || id;
 // 品項文字：海龜燒(可可奶酥+金沙奶皇)、海龜冰棒(芒果)
 const lineLabel = l => P[l.pid].name + (l.flavors ? '(' + l.flavors.map(f => FL[f].name).join('+') + ')' : l.opt ? '(' + optName(l.pid, l.opt) + ')' : '');
@@ -301,15 +301,23 @@ function renderOrder(priced, sub, total) {
 
 // 統計彙總（今日、月份、單日共用）
 function agg(list) {
-  const pc = {}, fc = {}, prev = {}; let rev = 0, disc = 0;
+  const pc = {}, fc = {}, prev = {}, oc = {}; let rev = 0, disc = 0;
   list.forEach(x => { rev += x.total; disc += x.discount; x.items.forEach(l => {
     pc[l.pid] = (pc[l.pid] || 0) + l.qty; prev[l.pid] = (prev[l.pid] || 0) + l.line;
-    (l.flavors || []).forEach(f => fc[f] = (fc[f] || 0) + l.qty); }); });
-  return {rev, disc, n: list.length, avg: list.length ? Math.round(rev / list.length) : 0, turtles: ((pc.turtle2 || 0) + (pc.home5 || 0)) * 2, pc, fc, prev};
+    (l.flavors || []).forEach(f => fc[f] = (fc[f] || 0) + l.qty);
+    if (l.opt) { const o = oc[l.pid] = oc[l.pid] || {}; o[l.opt] = (o[l.opt] || 0) + l.qty; } }); });
+  return {rev, disc, n: list.length, avg: list.length ? Math.round(rev / list.length) : 0, turtles: ((pc.turtle2 || 0) + (pc.home5 || 0)) * 2, pc, fc, prev, oc};
 }
 const kpiHtml = rows => rows.map(([k, v, hero, d]) => `<div class="kpi${hero ? ' hero' : ''}"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`).join('');
-function flavorHtml(a) {
-  const fl = FLAVORS.map(f => ({name: f.name, n: a.fc[f.id] || 0})).sort((x, y) => y.n - x.n);
+function flavorHtml(a) { return barsHtml(FLAVORS.map(f => ({name: f.name, n: a.fc[f.id] || 0}))); }
+// 冰棒、棒棒糖等有口味的商品，各一張口味排行卡
+const OPT_PRODUCTS = PRODUCTS.filter(p => p.opts);
+function optStatsHtml(a) {
+  return OPT_PRODUCTS.map(p => `<div class="card"><div class="card-title">${p.name}口味（支）</div><div class="flavor-stats">${
+    barsHtml(p.opts.map(o => ({name: o.name, n: (a.oc[p.id] || {})[o.id] || 0})))}</div></div>`).join('');
+}
+function barsHtml(rows) {
+  const fl = rows.sort((x, y) => y.n - x.n);
   const maxF = Math.max(1, ...fl.map(f => f.n));
   return fl.map((f, i) => `<div class="frow"><span class="fn">${f.name}</span>
     <div class="track"><div class="fill${i < 3 && f.n ? ' top' : ''}" style="width:${Math.round(f.n / maxF * 100)}%"></div></div><span class="fc">${f.n}</span></div>`).join('');
@@ -335,6 +343,7 @@ function renderStats() {
 
   el('flavorStats').innerHTML = flavorHtml(a);
   el('productStats').innerHTML = productHtml(a);
+  el('optStats').innerHTML = optStatsHtml(a);
 
   const expect = S.float + a.rev;
   setInput('float', String(S.float));
@@ -384,6 +393,7 @@ function renderMonth() {
     <span class="dl${x.wd === 0 || x.wd === 6 ? ' we' : ''}${x.date === td ? ' td' : ''}">${x.d}</span></button>`).join('');
   el('mFlavors').innerHTML = flavorHtml(a);
   el('mProducts').innerHTML = productHtml(a);
+  el('mOptStats').innerHTML = optStatsHtml(a);
   el('mDaily').innerHTML = open.length ? open.slice().reverse().map(x => `<button class="drow" data-action="dayOpen" data-date="${x.date}">
     <span class="dd">${dateLabel(x.date)}</span><span class="dn">${x.n} 單</span><span class="dv">${$(x.v)}</span><span class="chev">›</span></button>`).join('')
     : '<div class="note">這個月還沒有訂單</div>';
@@ -424,7 +434,8 @@ function exportCsv() {
     x.items.reduce((s, l) => s + l.qty, 0), x.subtotal, x.discount, x.total, x.paid, x.change]);
   const a = agg(o);
   rows.push([], ['商品', '數量', '營收'], ...PRODUCTS.map(p => [p.name, a.pc[p.id] || 0, a.prev[p.id] || 0]));
-  rows.push([], ['口味', '隻數'], ...FLAVORS.map(f => [f.name, a.fc[f.id] || 0]));
+  rows.push([], ['海龜燒口味', '隻數'], ...FLAVORS.map(f => [f.name, a.fc[f.id] || 0]));
+  OPT_PRODUCTS.forEach(p => rows.push([], [p.name + '口味', '支數'], ...p.opts.map(o => [o.name, (a.oc[p.id] || {})[o.id] || 0])));
   rows.push([], ['本月營收', a.rev], ['訂單數', a.n], ['折抵合計', a.disc]);
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
   saveFile(`海龜燒POS-${S.month}.csv`, csv, 'text/csv');
