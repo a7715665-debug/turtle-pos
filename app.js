@@ -17,9 +17,18 @@ const PRODUCTS = [
   {id:'tiramisu',name:'提拉米蘇',sub:'1–2人份',price:180,group:'手作甜點',tone:'sage'},
   {id:'basque2',name:'焦香巴斯克 2吋',sub:'乳酪蛋糕',price:100,group:'手作甜點',tone:'sage'},
   {id:'basque6',name:'焦香巴斯克 6吋',sub:'乳酪蛋糕',price:600,group:'手作甜點',tone:'sage'},
+  {id:'popsicle',name:'海龜冰棒',sub:'單支・6種口味',price:80,group:'甜品',tone:'berry',
+    note:'單支 $80，可以一次混搭不同口味',
+    opts:[{id:'strawberry',name:'草莓'},{id:'mango',name:'芒果'},{id:'yakult',name:'多多'},{id:'passion',name:'百香果'},{id:'milk',name:'牛奶'},{id:'choco',name:'巧克力'}]},
+  {id:'lollipop',name:'棒棒糖',sub:'一支 $25・買十送一',price:25,group:'甜品',tone:'berry',bulk:{buy:10,free:1},
+    note:'一支 $25，買十送一：同一張訂單每 11 支其中 1 支免費，口味可混搭',
+    opts:[{id:'plain',name:'原味'},{id:'plum',name:'梅子'},{id:'strawberry',name:'草莓'},{id:'grape',name:'葡萄'},{id:'peach',name:'水蜜桃'},{id:'mango',name:'芒果'},{id:'pomegranate',name:'石榴'}]},
 ];
 const P = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
-const GROUPS = ['海龜燒', '飲品', '手作甜點'];
+const GROUPS = ['海龜燒', '飲品', '手作甜點', '甜品'];
+const optName = (pid, id) => (P[pid].opts || []).find(o => o.id === id)?.name || id;
+// 品項文字：海龜燒(可可奶酥+金沙奶皇)、海龜冰棒(芒果)
+const lineLabel = l => P[l.pid].name + (l.flavors ? '(' + l.flavors.map(f => FL[f].name).join('+') + ')' : l.opt ? '(' + optName(l.pid, l.opt) + ')' : '');
 
 // ───── 工具 ─────
 const $ = n => '$' + n.toLocaleString('en-US');
@@ -31,10 +40,17 @@ const digits = v => v.replace(/\D/g, '');
 
 function unitPrice(pid, flavors) { return P[pid].price + (flavors || []).reduce((s, f) => s + FL[f].plus, 0); }
 // 每份海龜燒可讓一杯飲品用加購價
+// 買十送一：同一張訂單每 11 支送 1 支（不分口味）
 function priceCart(cart) {
   let slots = cart.filter(l => P[l.pid].flavored).reduce((s, l) => s + l.qty, 0);
+  const freeLeft = {};
+  PRODUCTS.filter(p => p.bulk).forEach(p => {
+    const n = cart.filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
+    freeLeft[p.id] = Math.floor(n / (p.bulk.buy + p.bulk.free)) * p.bulk.free;
+  });
   return cart.map(l => {
     const p = P[l.pid];
+    if (p.bulk) { const free = Math.min(freeLeft[p.id], l.qty); freeLeft[p.id] -= free; return {...l, line: (l.qty - free) * p.price, free}; }
     if (!p.deal) return {...l, line: unitPrice(l.pid, l.flavors) * l.qty};
     const cheap = Math.min(slots, l.qty); slots -= cheap;
     return {...l, line: cheap * p.deal + (l.qty - cheap) * p.price, cheap};
@@ -130,11 +146,12 @@ function totals() {
 
 // ───── 動作 ─────
 function addLine(l) {
-  const same = S.cart.find(c => c.pid === l.pid && String(c.flavors || '') === String(l.flavors || ''));
+  const same = S.cart.find(c => c.pid === l.pid && String(c.flavors || '') === String(l.flavors || '') && (c.opt || '') === (l.opt || ''));
   if (same) same.qty += l.qty;
   else S.cart.push({...l, key: Date.now() + Math.random()});
 }
 function openProduct(pid, line) {
+  if (P[pid].opts && !line) { S.modal = {kind: 'multi', pid, counts: {}}; return; }
   if (!P[pid].flavored && !line) { addLine({pid, qty: 1}); return; }
   S.modal = {pid, picks: line ? [...line.flavors] : [], qty: line ? line.qty : 1, editKey: line ? line.key : null};
 }
@@ -154,6 +171,14 @@ const actions = {
   mSlot: d => { S.modal.picks.splice(+d.i, 1); },
   mFlavor: d => { const m = S.modal; m.picks = m.picks.length >= 2 ? [m.picks[1], d.id] : [...m.picks, d.id]; },
   mInc: () => { S.modal.qty++; },
+  // 冰棒、棒棒糖：點口味 +1
+  mOpt: d => { const c = S.modal.counts; c[d.id] = (c[d.id] || 0) + 1; },
+  mOptDec: d => { const c = S.modal.counts; if (c[d.id] > 1) c[d.id]--; else delete c[d.id]; },
+  mOptClear: () => { S.modal.counts = {}; },
+  mAddMulti: () => {
+    const m = S.modal; const ls = multiLines(m); if (!ls.length) return;
+    ls.forEach(addLine); S.modal = null;
+  },
   mDec: () => { S.modal.qty = Math.max(1, S.modal.qty - 1); },
   mAdd: () => {
     const m = S.modal; if (m.picks.length !== 2) return;
@@ -237,6 +262,7 @@ function renderOrder(priced, sub, total) {
         <div style="display:flex;flex-direction:column;gap:2px"><span class="name">${p.name}</span><span class="sub">${p.sub}</span></div>
         <span class="price">${$(p.price)}</span>
         ${p.deal && hasFlavored ? `<span class="deal">$${p.deal} 適用</span>` : ''}
+        ${p.bulk && n % 11 === 10 ? '<span class="deal">下一支免費</span>' : p.bulk && n >= 11 ? `<span class="deal">已送 ${Math.floor(n / 11)} 支</span>` : ''}
         ${n ? `<span class="badge">${n}</span>` : ''}
       </button>`;
     }).join('')}</div></section>`).join('');
@@ -251,6 +277,7 @@ function renderOrder(priced, sub, total) {
       const p = P[l.pid];
       const detail = l.flavors
         ? l.flavors.map(f => FL[f].name + (FL[f].plus ? '(+10)' : '')).join(' ＋ ') + (l.pid === 'home5' ? ' ＋ 小琉球×3' : '')
+        : l.opt ? optName(l.pid, l.opt) + (l.free ? `（含買十送一 ${l.free} 支）` : '')
         : p.deal ? (l.cheap === l.qty ? '加購價 $' + p.deal : l.cheap ? `${l.cheap} 杯加購價，${l.qty - l.cheap} 杯原價` : `原價 $${p.price}（未搭配海龜燒）`) : '';
       return `<div class="line" data-action="editLine" data-key="${l.key}">
         <div class="info"><span class="lname">${p.name}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</div>
@@ -393,8 +420,7 @@ function exportCsv() {
   const o = monthOrders(S.month).sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no);
   if (!o.length) { alert('這個月沒有訂單可以匯出'); return; }
   const head = ['日期', '時間', '單號', '顧客', '品項', '件數', '小計', '折抵', '合計', '收款', '找零'];
-  const rows = o.map(x => [x.date, x.time, pad3(x.no), x.customer, x.items.map(l => P[l.pid].name
-    + (l.flavors ? '(' + l.flavors.map(f => FL[f].name).join('+') + ')' : '') + '×' + l.qty).join('；'),
+  const rows = o.map(x => [x.date, x.time, pad3(x.no), x.customer, x.items.map(l => lineLabel(l) + '×' + l.qty + (l.free ? `(送${l.free})` : '')).join('；'),
     x.items.reduce((s, l) => s + l.qty, 0), x.subtotal, x.discount, x.total, x.paid, x.change]);
   const a = agg(o);
   rows.push([], ['商品', '數量', '營收'], ...PRODUCTS.map(p => [p.name, a.pc[p.id] || 0, a.prev[p.id] || 0]));
@@ -421,9 +447,31 @@ el('importFile').addEventListener('change', async e => {
   alert(`已還原，新增 ${added} 筆訂單`); render();
 });
 
+const multiLines = m => P[m.pid].opts.filter(o => m.counts[o.id]).map(o => ({pid: m.pid, opt: o.id, qty: m.counts[o.id]}));
+const cartSum = c => priceCart(c).reduce((s, l) => s + l.line, 0);
+function renderMulti(box, m) {
+  const p = P[m.pid]; const ls = multiLines(m); const n = ls.reduce((s, l) => s + l.qty, 0);
+  const add = cartSum([...S.cart, ...ls]) - cartSum(S.cart);
+  const free = n * p.price - add;
+  box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet flavor-sheet" data-action="stop">
+    <div class="fs-head"><div style="flex:1"><div class="fs-title">${p.name}</div><div class="fs-sub">${p.note}</div></div>
+      <button class="close" data-action="mClose">×</button></div>
+    <div class="flavors">${p.opts.map(o => { const c = m.counts[o.id] || 0; return `<div class="opt-wrap">
+      <button class="flv${c ? ' picked' : ''}" data-action="mOpt" data-id="${o.id}">
+        <div class="fbody"><span class="fname">${o.name}</span><span class="fplus muted">${c ? '再點一下 +1' : '點一下 +1'}</span></div>
+        ${c ? `<span class="cnt">${c}</span>` : ''}</button>
+      ${c ? `<button class="opt-dec" data-action="mOptDec" data-id="${o.id}">−</button>` : ''}</div>`; }).join('')}</div>
+    <div class="fs-foot">
+      <span class="unit">共 <b class="big-n">${n}</b> 支${free > 0 ? `<span class="free-tag">買十送一 −${$(free)}</span>` : ''}</span>
+      ${n ? '<button class="link-btn" data-action="mOptClear">清除</button>' : ''}
+      <button class="add-btn${n ? '' : ' dim'}" data-action="mAddMulti"><span>${n ? '加入訂單' : '請選擇口味'}</span><span class="num">${$(add)}</span></button>
+    </div></div></div>`;
+}
+
 function renderModal() {
   const m = S.modal; const box = el('modal');
   if (!m) { box.innerHTML = ''; return; }
+  if (m.kind === 'multi') { renderMulti(box, m); return; }
   const p = P[m.pid]; const up = unitPrice(m.pid, m.picks); const full = m.picks.length === 2;
   const sub = m.pid === 'home5' ? '2隻海龜選兩種口味，另附小琉球字型原味雞蛋糕 ×3' : '2隻海龜選兩種口味，可選同口味';
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet flavor-sheet" data-action="stop">

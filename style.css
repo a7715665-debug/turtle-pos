@@ -42,6 +42,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .tone-accent{background:var(--a200);color:var(--a800)}
 .tone-sea{background:#d6e9ee;color:#1f4f5c}
 .tone-sage{background:var(--s200);color:var(--s800)}
+.tone-berry{background:#f7dde4;color:#7a2e44}
 
 /* cart */
 .cart{flex:none;width:384px;margin:0 16px 16px 0;background:var(--n100);border-radius:32px;box-shadow:var(--shadow-md);display:flex;flex-direction:column;overflow:hidden}
@@ -125,6 +126,15 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .rrow .rtot{font-weight:700}
 .rrow .rsum{grid-column:2 / 4;font-size:13px;color:var(--n700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .reset{margin-top:10px;padding:6px 0}
+
+/* 冰棒、棒棒糖口味 */
+.opt-wrap{position:relative;display:flex}
+.opt-wrap .flv{flex:1}
+.opt-wrap .fbody{padding-top:20px}
+.fplus.muted{color:var(--n600);font-weight:500;font-size:13px}
+.opt-dec{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:0;background:var(--surface);font-size:20px;line-height:1}
+.big-n{font-family:var(--num);font-size:24px;color:var(--text);margin:0 2px}
+.free-tag{margin-left:10px;padding:4px 10px;border-radius:999px;background:var(--s600);color:#fff;font-size:13px;font-weight:700}
 
 /* 月統計 */
 .month-nav{display:flex;align-items:center;gap:12px}
