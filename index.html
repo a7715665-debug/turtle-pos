@@ -71,9 +71,13 @@
         <div id="diff" class="diff"></div>
       </div>
       <div class="card">
-        <div class="card-title">最近訂單</div>
-        <div id="recent"></div>
-        <button class="link-btn reset" data-action="resetDay">清除今日資料</button>
+        <div id="recentTitle" class="card-title">今日訂單</div>
+        <div class="note" style="margin:-6px 0 6px">點一筆訂單可以看明細或刪除</div>
+        <div id="recent" class="recent-list"></div>
+        <div class="reset-row">
+          <button id="clearDemoBtn" class="link-btn reset" data-action="clearDemo" hidden></button>
+          <button class="link-btn reset" data-action="resetDay">清除今日資料</button>
+        </div>
       </div>
     </div>
   </div>
@@ -109,6 +113,7 @@
         <button class="ghost-btn" data-action="exportBackup">下載完整備份</button>
         <button class="ghost-btn subtle" data-action="importBackup">從備份還原…</button>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
+        <button id="mClearDemoBtn" class="ghost-btn subtle" data-action="clearDemo" hidden></button>
         <div id="backupInfo" class="note"></div>
       </div>
     </div>
@@ -116,6 +121,7 @@
 
   <div id="modal"></div>
   <div id="dayModal"></div>
+  <div id="orderModal"></div>
   <div id="checkout"></div>
   <div id="toast"></div>
 </div>

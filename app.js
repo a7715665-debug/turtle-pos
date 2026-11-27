@@ -57,7 +57,7 @@ function priceCart(cart) {
   });
 }
 
-// 範例訂單（只在第一次開啟 App 時放入）
+// 示範訂單（固定亂數，內容每次都一樣；只用來辨認舊版放進去的示範資料）
 function seed() {
   const out = []; let r = 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
   const hours = [11,11,12,12,12,13,13,14,15,15,15,16,16,16,17,17,18,19];
@@ -106,6 +106,10 @@ const DB = {
   del(ids) { return this.tx('readwrite', s => { ids.forEach(id => s.delete(id)); }); },
 };
 const withDate = (o, date) => ({...o, date, id: `${date}#${o.no}`});
+const orderFp = o => [o.no, o.time, o.total, o.items.map(l => l.pid + (l.flavors || []).join('+') + 'x' + l.qty).join(',')].join('|');
+const DEMO_FP = new Set(seed().map(orderFp));
+const isDemo = o => !o.ts && DEMO_FP.has(orderFp(o));
+const demoOrders = () => S.all.filter(isDemo);
 
 const savedCart = load(KEY_CART);
 const S = {
@@ -128,11 +132,6 @@ async function init() {
     const mig = (old.orders || []).map(o => withDate(o, old.date)).filter(o => !S.all.some(x => x.id === o.id));
     if (mig.length) { S.all.push(...mig); await DB.put(mig); }
     if (DB.db) localStorage.removeItem(KEY_DAY);
-  }
-  // 第一次開啟 App 放入範例訂單
-  if (!localStorage.getItem(KEY_SEEDED)) {
-    if (!S.all.length) { const sd = seed().map(o => withDate(o, S.day)); S.all = sd; await DB.put(sd); }
-    localStorage.setItem(KEY_SEEDED, '1');
   }
   S.float = load(KEY_FLOAT) ?? 2000;
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -203,7 +202,7 @@ const actions = {
       customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime()}, S.day);
     S.all.push(order); DB.put([order]);
     S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
-    S.toast = {no: order.no, change: $(change), name: order.customer};
+    S.toast = {kind: 'done', no: order.no, change: $(change), name: order.customer};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3200);
   },
   resetDay: () => {
@@ -215,6 +214,27 @@ const actions = {
   month: d => { const [y, m] = S.month.split('-').map(Number); const t = new Date(y, m - 1 + (+d.d), 1); S.month = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; },
   dayOpen: d => { S.dayView = d.date; },
   dayClose: () => { S.dayView = null; },
+  // 訂單明細與刪單
+  orderOpen: d => { S.orderView = d.id; },
+  orderClose: () => { S.orderView = null; },
+  orderDelete: () => {
+    const o = S.all.find(x => x.id === S.orderView); if (!o) { S.orderView = null; return; }
+    if (!confirm(`確定刪除 ${pad3(o.no)}（${$(o.total)}）？\n刪除後統計和現金對帳都會扣掉這筆。`)) return;
+    S.all = S.all.filter(x => x !== o); DB.del([o.id]); S.orderView = null;
+    S.toast = {kind: 'del', no: o.no, order: o};
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 8000);
+  },
+  undoDelete: () => {
+    const o = S.toast && S.toast.order; S.toast = null; clearTimeout(toastTimer);
+    if (!o) return;
+    if (S.all.some(x => x.id === o.id)) { alert(`單號 ${pad3(o.no)} 已經被新訂單使用，無法復原`); return; }
+    S.all.push(o); DB.put([o]);
+  },
+  clearDemo: () => {
+    const list = demoOrders(); if (!list.length) return;
+    if (!confirm(`清除 ${list.length} 筆示範訂單？\n只會刪掉 App 內建的示範資料，你自己的訂單不受影響。`)) return;
+    const ids = new Set(list.map(o => o.id)); S.all = S.all.filter(o => !ids.has(o.id)); DB.del([...ids]);
+  },
   exportCsv: () => exportCsv(),
   exportBackup: () => exportBackup(),
   importBackup: () => el('importFile').click(),
@@ -230,6 +250,7 @@ document.addEventListener('click', e => {
 // 點背景關閉口味視窗
 el('modal').addEventListener('click', e => { if (e.target.classList.contains('scrim')) { S.modal = null; render(); } });
 el('dayModal').addEventListener('click', e => { if (e.target.classList.contains('scrim')) { S.dayView = null; render(); } });
+el('orderModal').addEventListener('click', e => { if (e.target.classList.contains('scrim')) { S.orderView = null; render(); } });
 
 // 輸入欄位（不重繪自己，避免鍵盤收起）
 el('customer').addEventListener('input', e => { S.customer = e.target.value; persistCart(); });
@@ -326,7 +347,7 @@ function productHtml(a) {
   return PRODUCTS.map(p => ({name: p.name, n: a.pc[p.id] || 0, rev: a.prev[p.id] || 0})).sort((x, y) => y.n - x.n || y.rev - x.rev)
     .map(p => `<div class="prow"><span class="pn">${p.name}</span><span class="pq">×${p.n}</span><span class="pr">${$(p.rev)}</span></div>`).join('');
 }
-const orderRow = x => `<div class="rrow">
+const orderRow = x => `<div class="rrow tap" data-action="orderOpen" data-id="${esc(x.id)}">
     <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${$(x.total)}</span>
     <span></span><span class="rsum">${x.items.map(l => P[l.pid].name + (l.qty > 1 ? '×' + l.qty : '')).join('、')}${x.discount ? `（折抵 ${$(x.discount)}）` : ''}</span></div>`;
 
@@ -356,7 +377,10 @@ function renderStats() {
   d.className = 'diff ' + (diff === null ? 'none' : diff === 0 ? 'ok' : 'bad');
   d.textContent = diff === null ? '輸入實點金額' : diff === 0 ? '帳目相符' : (diff > 0 ? '多 ' : '短少 ') + $(Math.abs(diff));
 
-  el('recent').innerHTML = o.slice(-6).reverse().map(orderRow).join('');
+  el('recentTitle').textContent = `今日訂單（${o.length}）`;
+  el('recent').innerHTML = o.length ? o.slice().reverse().map(orderRow).join('') : '<div class="note">今天還沒有訂單</div>';
+  const demo = demoOrders().length;
+  el('clearDemoBtn').hidden = !demo; el('clearDemoBtn').textContent = `清除示範資料（${demo} 筆）`;
 }
 
 // ───── 月統計 ─────
@@ -398,6 +422,8 @@ function renderMonth() {
     <span class="dd">${dateLabel(x.date)}</span><span class="dn">${x.n} 單</span><span class="dv">${$(x.v)}</span><span class="chev">›</span></button>`).join('')
     : '<div class="note">這個月還沒有訂單</div>';
   const last = load(KEY_BACKUP);
+  const demo = demoOrders().length;
+  el('mClearDemoBtn').hidden = !demo; el('mClearDemoBtn').textContent = `清除示範資料（${demo} 筆）`;
   el('backupInfo').textContent = `共 ${S.all.length} 筆訂單 · ${last ? '上次備份：' + last : '尚未備份過'}`;
 }
 
@@ -526,11 +552,41 @@ function renderCheckout(total) {
     </div></div></div>`;
 }
 
+function itemDetail(l) {
+  const p = P[l.pid];
+  if (l.flavors) return l.flavors.map(f => FL[f].name + (FL[f].plus ? '(+10)' : '')).join(' ＋ ') + (l.pid === 'home5' ? ' ＋ 小琉球×3' : '');
+  if (l.opt) return optName(l.pid, l.opt) + (l.free ? `（含買十送一 ${l.free} 支）` : '');
+  if (p.deal && l.cheap != null) return l.cheap === l.qty ? '加購價' : l.cheap ? `${l.cheap} 杯加購價` : '原價';
+  return '';
+}
+function renderOrderModal() {
+  const box = el('orderModal'); const o = S.all.find(x => x.id === S.orderView);
+  if (!o) { box.innerHTML = ''; S.orderView = null; return; }
+  const isToday = o.date === S.day;
+  box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet order-sheet">
+    <div class="co-head"><span class="co-title"><span class="num accent">${pad3(o.no)}</span> 訂單</span><button class="close" data-action="orderClose">×</button></div>
+    <div class="note">${isToday ? '今天' : dateLabel(o.date)} ${o.time}${o.customer ? ' · ' + esc(o.customer) : ''}${isDemo(o) ? ' · 示範資料' : ''}</div>
+    <div class="od-items">${o.items.map(l => { const d = itemDetail(l); return `<div class="od-line">
+      <div class="info"><span class="lname">${P[l.pid].name} <span class="od-q">×${l.qty}</span></span>${d ? `<span class="detail">${d}</span>` : ''}</div>
+      <span class="lprice">${$(l.line)}</span></div>`; }).join('')}</div>
+    <div class="od-sum">
+      <div class="kv"><span>小計</span><span>${$(o.subtotal)}</span></div>
+      ${o.discount ? `<div class="kv"><span>折抵</span><span>−${$(o.discount)}</span></div>` : ''}
+      <div class="kv strong"><span>合計</span><span>${$(o.total)}</span></div>
+      <div class="kv"><span>收款 / 找零</span><span>${$(o.paid)} / ${$(o.change)}</span></div>
+    </div>
+    <button class="danger-btn" data-action="orderDelete">刪除這筆訂單</button>
+  </div></div>`;
+}
+
 function renderToast() {
-  const t = S.toast; const box = el('toast');
-  if (t && box.dataset.no === String(t.no)) return;
-  box.dataset.no = t ? t.no : '';
-  box.innerHTML = t ? `<div class="toast"><span class="tno">${pad3(t.no)}</span><span>${esc(t.name)} 已完成</span><span>找零 <b>${t.change}</b></span></div>` : '';
+  const t = S.toast; const box = el('toast'); const key = t ? t.kind + t.no : '';
+  if (t && box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (!t) { box.innerHTML = ''; return; }
+  box.innerHTML = t.kind === 'del'
+    ? `<div class="toast"><span>已刪除 <b>${pad3(t.no)}</b>（${$(t.order.total)}）</span><button class="undo-btn" data-action="undoDelete">復原</button></div>`
+    : `<div class="toast"><span class="tno">${pad3(t.no)}</span><span>${esc(t.name)} 已完成</span><span>找零 <b>${t.change}</b></span></div>`;
 }
 
 function render() {
@@ -540,7 +596,7 @@ function render() {
   el('statsScreen').hidden = S.screen !== 'stats';
   el('monthScreen').hidden = S.screen !== 'month';
   if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats(); else renderMonth();
-  renderModal(); renderCheckout(total); renderDayModal(); renderToast();
+  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderToast();
 }
 
 // 跨日自動換新的一天（App 長時間開著時）
