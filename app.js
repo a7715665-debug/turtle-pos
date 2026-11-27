@@ -63,26 +63,65 @@ function seed() {
 }
 
 // ───── 狀態與儲存 ─────
-const KEY_DAY = 'tpos_day', KEY_CART = 'tpos_cart', KEY_SEEDED = 'tpos_seeded';
+// 訂單存在 IndexedDB（每一天都保留）；購物車、零用金等設定存在 localStorage
+const KEY_DAY = 'tpos_day', KEY_CART = 'tpos_cart', KEY_SEEDED = 'tpos_seeded', KEY_FLOAT = 'tpos_float', KEY_BACKUP = 'tpos_last_backup';
 function load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-const saved = load(KEY_DAY);
-let orders;
-if (saved && saved.date === today()) orders = saved.orders;
-else if (!localStorage.getItem(KEY_SEEDED)) { orders = seed(); localStorage.setItem(KEY_SEEDED, '1'); }
-else orders = [];
-const savedCart = load(KEY_CART);
-
-const S = {
-  screen: 'order',
-  cart: savedCart?.cart || [], customer: savedCart?.customer || '', discount: savedCart?.discount || 0,
-  discOpen: false, modal: null, checkout: null, toast: null,
-  orders, float: saved?.float ?? 2000, counted: '',
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('turtle-pos', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('orders', {keyPath: 'id'}).createIndex('date', 'date'); };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(mode, fn) {
+    if (!this.db) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const t = this.db.transaction('orders', mode); const req = fn(t.objectStore('orders'));
+      t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error);
+    });
+  },
+  all() { return this.tx('readonly', s => s.getAll()); },
+  put(list) { return this.tx('readwrite', s => { list.forEach(o => s.put(o)); }); },
+  del(ids) { return this.tx('readwrite', s => { ids.forEach(id => s.delete(id)); }); },
 };
-function persistDay() { save(KEY_DAY, {date: today(), orders: S.orders, float: S.float}); }
+const withDate = (o, date) => ({...o, date, id: `${date}#${o.no}`});
+
+const savedCart = load(KEY_CART);
+const S = {
+  screen: 'order', day: today(), month: today().slice(0, 7),
+  cart: savedCart?.cart || [], customer: savedCart?.customer || '', discount: savedCart?.discount || 0,
+  discOpen: false, modal: null, checkout: null, toast: null, dayView: null,
+  all: [], float: 2000, counted: '', ready: false,
+};
+const dayOrders = (d = S.day) => S.all.filter(o => o.date === d).sort((a, b) => a.no - b.no);
+const nextNo = () => Math.max(0, ...dayOrders().map(o => o.no)) + 1;
 function persistCart() { save(KEY_CART, {cart: S.cart, customer: S.customer, discount: S.discount}); }
-persistDay();
+
+async function init() {
+  try { await DB.open(); S.all = (await DB.all()) || []; }
+  catch (e) { alert('無法開啟資料庫，這次的訂單可能不會被保存。請確認不是在「私密瀏覽」模式。'); }
+  // 舊版（只存當天）資料搬過來
+  const old = load(KEY_DAY);
+  if (old) {
+    if (old.float != null && load(KEY_FLOAT) == null) save(KEY_FLOAT, old.float);
+    const mig = (old.orders || []).map(o => withDate(o, old.date)).filter(o => !S.all.some(x => x.id === o.id));
+    if (mig.length) { S.all.push(...mig); await DB.put(mig); }
+    if (DB.db) localStorage.removeItem(KEY_DAY);
+  }
+  // 第一次開啟 App 放入範例訂單
+  if (!localStorage.getItem(KEY_SEEDED)) {
+    if (!S.all.length) { const sd = seed().map(o => withDate(o, S.day)); S.all = sd; await DB.put(sd); }
+    localStorage.setItem(KEY_SEEDED, '1');
+  }
+  S.float = load(KEY_FLOAT) ?? 2000;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  S.ready = true; render();
+}
 
 function totals() {
   const priced = priceCart(S.cart); const sub = priced.reduce((s, l) => s + l.line, 0);
@@ -135,14 +174,25 @@ const actions = {
     const {priced, sub, total} = totals();
     const t = parseInt(S.checkout.tendered || '0', 10); if (t < total) return;
     const now = new Date(); const change = t - total;
-    const order = {no: S.orders.length + 1, time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
-      customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change};
-    S.orders = [...S.orders, order]; persistDay();
+    const order = withDate({no: nextNo(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
+      customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime()}, S.day);
+    S.all.push(order); DB.put([order]);
     S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
     S.toast = {no: order.no, change: $(change), name: order.customer};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3200);
   },
-  resetDay: () => { if (!confirm('清除今日所有訂單？')) return; S.orders = []; persistDay(); },
+  resetDay: () => {
+    const list = dayOrders(); if (!list.length) return;
+    if (!confirm(`清除今日 ${list.length} 筆訂單？清除後無法復原。`)) return;
+    const ids = new Set(list.map(o => o.id)); S.all = S.all.filter(o => !ids.has(o.id)); DB.del([...ids]);
+  },
+  // 月統計
+  month: d => { const [y, m] = S.month.split('-').map(Number); const t = new Date(y, m - 1 + (+d.d), 1); S.month = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; },
+  dayOpen: d => { S.dayView = d.date; },
+  dayClose: () => { S.dayView = null; },
+  exportCsv: () => exportCsv(),
+  exportBackup: () => exportBackup(),
+  importBackup: () => el('importFile').click(),
 };
 
 document.addEventListener('click', e => {
@@ -154,6 +204,7 @@ document.addEventListener('click', e => {
 });
 // 點背景關閉口味視窗
 el('modal').addEventListener('click', e => { if (e.target.classList.contains('scrim')) { S.modal = null; render(); } });
+el('dayModal').addEventListener('click', e => { if (e.target.classList.contains('scrim')) { S.dayView = null; render(); } });
 
 // 輸入欄位（不重繪自己，避免鍵盤收起）
 el('customer').addEventListener('input', e => { S.customer = e.target.value; persistCart(); });
@@ -163,7 +214,7 @@ el('discInput').addEventListener('input', e => {
 });
 el('float').addEventListener('input', e => {
   const v = digits(e.target.value); e.target.value = v;
-  S.float = parseInt(v || '0', 10) || 0; persistDay(); render();
+  S.float = parseInt(v || '0', 10) || 0; save(KEY_FLOAT, S.float); render();
 });
 el('counted').addEventListener('input', e => {
   const v = digits(e.target.value); e.target.value = v; S.counted = v; render();
@@ -173,7 +224,7 @@ function setInput(id, v) { const i = el(id); if (document.activeElement !== i &&
 // ───── 畫面 ─────
 function renderHeader() {
   el('clock').textContent = new Date().toLocaleDateString('zh-TW', {month: 'long', day: 'numeric', weekday: 'short'});
-  el('tabs').innerHTML = [['order', '點單'], ['stats', '今日統計']].map(([v, n]) =>
+  el('tabs').innerHTML = [['order', '點單'], ['stats', '今日統計'], ['month', '月統計']].map(([v, n]) =>
     `<button class="tab${S.screen === v ? ' on' : ''}" data-action="tab" data-v="${v}">${n}</button>`).join('');
 }
 
@@ -190,7 +241,7 @@ function renderOrder(priced, sub, total) {
       </button>`;
     }).join('')}</div></section>`).join('');
 
-  el('orderNo').textContent = pad3(S.orders.length + 1);
+  el('orderNo').textContent = pad3(nextNo());
   el('clearBtn').hidden = !S.cart.length;
   setInput('customer', S.customer);
 
@@ -221,47 +272,154 @@ function renderOrder(priced, sub, total) {
   el('payBtn').classList.toggle('dim', !S.cart.length);
 }
 
+// 統計彙總（今日、月份、單日共用）
+function agg(list) {
+  const pc = {}, fc = {}, prev = {}; let rev = 0, disc = 0;
+  list.forEach(x => { rev += x.total; disc += x.discount; x.items.forEach(l => {
+    pc[l.pid] = (pc[l.pid] || 0) + l.qty; prev[l.pid] = (prev[l.pid] || 0) + l.line;
+    (l.flavors || []).forEach(f => fc[f] = (fc[f] || 0) + l.qty); }); });
+  return {rev, disc, n: list.length, avg: list.length ? Math.round(rev / list.length) : 0, turtles: ((pc.turtle2 || 0) + (pc.home5 || 0)) * 2, pc, fc, prev};
+}
+const kpiHtml = rows => rows.map(([k, v, hero, d]) => `<div class="kpi${hero ? ' hero' : ''}"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`).join('');
+function flavorHtml(a) {
+  const fl = FLAVORS.map(f => ({name: f.name, n: a.fc[f.id] || 0})).sort((x, y) => y.n - x.n);
+  const maxF = Math.max(1, ...fl.map(f => f.n));
+  return fl.map((f, i) => `<div class="frow"><span class="fn">${f.name}</span>
+    <div class="track"><div class="fill${i < 3 && f.n ? ' top' : ''}" style="width:${Math.round(f.n / maxF * 100)}%"></div></div><span class="fc">${f.n}</span></div>`).join('');
+}
+function productHtml(a) {
+  return PRODUCTS.map(p => ({name: p.name, n: a.pc[p.id] || 0, rev: a.prev[p.id] || 0})).sort((x, y) => y.n - x.n || y.rev - x.rev)
+    .map(p => `<div class="prow"><span class="pn">${p.name}</span><span class="pq">×${p.n}</span><span class="pr">${$(p.rev)}</span></div>`).join('');
+}
+const orderRow = x => `<div class="rrow">
+    <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${$(x.total)}</span>
+    <span></span><span class="rsum">${x.items.map(l => P[l.pid].name + (l.qty > 1 ? '×' + l.qty : '')).join('、')}${x.discount ? `（折抵 ${$(x.discount)}）` : ''}</span></div>`;
+
 function renderStats() {
-  const o = S.orders; const rev = o.reduce((s, x) => s + x.total, 0);
-  const pc = {}, fc = {};
-  o.forEach(x => x.items.forEach(l => { pc[l.pid] = (pc[l.pid] || 0) + l.qty; (l.flavors || []).forEach(f => fc[f] = (fc[f] || 0) + l.qty); }));
-  const turtles = (pc.turtle2 || 0) * 2 + (pc.home5 || 0) * 2;
-  el('kpis').innerHTML = [
-    ['營業額', $(rev), true], ['訂單數', o.length], ['平均客單', $(o.length ? Math.round(rev / o.length) : 0)], ['海龜售出（隻）', turtles],
-  ].map(([k, v, hero]) => `<div class="kpi${hero ? ' hero' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const o = dayOrders(); const a = agg(o);
+  el('kpis').innerHTML = kpiHtml([['營業額', $(a.rev), true], ['訂單數', a.n], ['平均客單', $(a.avg)], ['海龜售出（隻）', a.turtles]]);
 
   // 固定顯示 11–20 點，營業時間外有訂單的時段也加進來
   const hset = new Set(o.map(x => x.hour)); for (let h = 11; h <= 20; h++) hset.add(h);
-  const hrs = []; [...hset].sort((a, b) => a - b).forEach(h => hrs.push({h, v: o.filter(x => x.hour === h).reduce((s, x) => s + x.total, 0)}));
+  const hrs = [...hset].sort((x, y) => x - y).map(h => ({h, v: o.filter(x => x.hour === h).reduce((s, x) => s + x.total, 0)}));
   const maxH = Math.max(1, ...hrs.map(x => x.v));
   el('hours').innerHTML = hrs.map(x => `<div class="hour"><span class="hv">${x.v ? $(x.v) : ''}</span>
     <div class="bar${x.v === maxH ? ' max' : ''}" style="height:${Math.round(x.v / maxH * 150)}px"></div><span class="hl">${x.h}</span></div>`).join('');
 
-  const fl = FLAVORS.map(f => ({name: f.name, n: fc[f.id] || 0})).sort((a, b) => b.n - a.n);
-  const maxF = Math.max(1, ...fl.map(f => f.n));
-  el('flavorStats').innerHTML = fl.map((f, i) => `<div class="frow"><span class="fn">${f.name}</span>
-    <div class="track"><div class="fill${i < 3 ? ' top' : ''}" style="width:${Math.round(f.n / maxF * 100)}%"></div></div><span class="fc">${f.n}</span></div>`).join('');
+  el('flavorStats').innerHTML = flavorHtml(a);
+  el('productStats').innerHTML = productHtml(a);
 
-  el('productStats').innerHTML = PRODUCTS.map(p => ({name: p.name, n: pc[p.id] || 0,
-    rev: o.reduce((s, x) => s + x.items.filter(l => l.pid === p.id).reduce((a, l) => a + l.line, 0), 0)}))
-    .sort((a, b) => b.n - a.n)
-    .map(p => `<div class="prow"><span class="pn">${p.name}</span><span class="pq">×${p.n}</span><span class="pr">${$(p.rev)}</span></div>`).join('');
-
-  const disc = o.reduce((s, x) => s + x.discount, 0); const expect = S.float + rev;
+  const expect = S.float + a.rev;
   setInput('float', String(S.float));
   setInput('counted', S.counted);
-  el('cashIn').textContent = $(rev);
-  el('sDisc').textContent = $(disc);
+  el('cashIn').textContent = $(a.rev);
+  el('sDisc').textContent = $(a.disc);
   el('cashExpect').textContent = $(expect);
   const counted = parseInt(S.counted, 10); const diff = isNaN(counted) ? null : counted - expect;
   const d = el('diff');
   d.className = 'diff ' + (diff === null ? 'none' : diff === 0 ? 'ok' : 'bad');
   d.textContent = diff === null ? '輸入實點金額' : diff === 0 ? '帳目相符' : (diff > 0 ? '多 ' : '短少 ') + $(Math.abs(diff));
 
-  el('recent').innerHTML = o.slice(-6).reverse().map(x => `<div class="rrow">
-    <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${$(x.total)}</span>
-    <span></span><span class="rsum">${x.items.map(l => P[l.pid].name + (l.qty > 1 ? '×' + l.qty : '')).join('、')}</span></div>`).join('');
+  el('recent').innerHTML = o.slice(-6).reverse().map(orderRow).join('');
 }
+
+// ───── 月統計 ─────
+const WD = ['日', '一', '二', '三', '四', '五', '六'];
+const dateLabel = d => { const [y, m, dd] = d.split('-').map(Number); return `${m}/${dd}（${WD[new Date(y, m - 1, dd).getDay()]}）`; };
+const prevMonth = ym => { const [y, m] = ym.split('-').map(Number); const t = new Date(y, m - 2, 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; };
+const monthOrders = ym => S.all.filter(o => o.date.startsWith(ym + '-'));
+function pctText(cur, prev) {
+  if (!prev) return cur ? '上月無資料' : '';
+  const p = Math.round((cur - prev) / prev * 100);
+  return `比上月 ${p >= 0 ? '+' : ''}${p}%`;
+}
+
+function renderMonth() {
+  const ym = S.month; const [y, m] = ym.split('-').map(Number);
+  el('monthTitle').textContent = `${y} 年 ${m} 月`;
+  el('monthNext').classList.toggle('dim', ym >= today().slice(0, 7));
+  const o = monthOrders(ym); const a = agg(o); const pa = agg(monthOrders(prevMonth(ym)));
+  const days = new Date(y, m, 0).getDate();
+  const byDay = Array.from({length: days}, (_, i) => {
+    const date = `${ym}-${String(i + 1).padStart(2, '0')}`; const list = o.filter(x => x.date === date);
+    return {date, d: i + 1, n: list.length, v: list.reduce((s, x) => s + x.total, 0), wd: new Date(y, m - 1, i + 1).getDay()};
+  });
+  const open = byDay.filter(x => x.n);
+  el('mKpis').innerHTML = kpiHtml([
+    ['本月營收', $(a.rev), true, pctText(a.rev, pa.rev)],
+    ['訂單數', a.n, false, `營業 ${open.length} 天`],
+    ['平均客單', $(a.avg), false, open.length ? `日均營收 ${$(Math.round(a.rev / open.length))}` : ''],
+    ['海龜售出（隻）', a.turtles, false, pa.turtles ? `上月 ${pa.turtles} 隻` : ''],
+  ]);
+  const maxD = Math.max(1, ...byDay.map(x => x.v)); const td = today();
+  el('mDays').innerHTML = byDay.map(x => `<button class="day${x.n ? '' : ' none'}" ${x.n ? `data-action="dayOpen" data-date="${x.date}"` : 'disabled'}>
+    <div class="dbar${x.v === maxD && x.v ? ' max' : ''}" style="height:${Math.round(x.v / maxD * 150)}px"></div>
+    <span class="dl${x.wd === 0 || x.wd === 6 ? ' we' : ''}${x.date === td ? ' td' : ''}">${x.d}</span></button>`).join('');
+  el('mFlavors').innerHTML = flavorHtml(a);
+  el('mProducts').innerHTML = productHtml(a);
+  el('mDaily').innerHTML = open.length ? open.slice().reverse().map(x => `<button class="drow" data-action="dayOpen" data-date="${x.date}">
+    <span class="dd">${dateLabel(x.date)}</span><span class="dn">${x.n} 單</span><span class="dv">${$(x.v)}</span><span class="chev">›</span></button>`).join('')
+    : '<div class="note">這個月還沒有訂單</div>';
+  const last = load(KEY_BACKUP);
+  el('backupInfo').textContent = `共 ${S.all.length} 筆訂單 · ${last ? '上次備份：' + last : '尚未備份過'}`;
+}
+
+function renderDayModal() {
+  const box = el('dayModal'); const d = S.dayView;
+  if (!d) { box.innerHTML = ''; return; }
+  const o = dayOrders(d); const a = agg(o);
+  box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet day-sheet">
+    <div class="co-head"><span class="co-title">${dateLabel(d)}</span><button class="close" data-action="dayClose">×</button></div>
+    <div class="day-sum"><span>營收 <b>${$(a.rev)}</b></span><span>訂單 <b>${a.n}</b></span><span>客單 <b>${$(a.avg)}</b></span><span>海龜 <b>${a.turtles}</b> 隻</span>${a.disc ? `<span>折抵 <b>${$(a.disc)}</b></span>` : ''}</div>
+    <div class="day-list">${o.slice().reverse().map(orderRow).join('') || '<div class="note">沒有訂單</div>'}</div>
+  </div></div>`;
+}
+
+// ───── 匯出與備份 ─────
+function saveFile(name, text, type) {
+  const blob = new Blob([text], {type});
+  const file = new File([blob], name, {type});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    return navigator.share({files: [file], title: name}).then(() => true, e => e.name === 'AbortError' ? false : download());
+  }
+  return Promise.resolve(download());
+  function download() {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return true;
+  }
+}
+const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+function exportCsv() {
+  const o = monthOrders(S.month).sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no);
+  if (!o.length) { alert('這個月沒有訂單可以匯出'); return; }
+  const head = ['日期', '時間', '單號', '顧客', '品項', '件數', '小計', '折抵', '合計', '收款', '找零'];
+  const rows = o.map(x => [x.date, x.time, pad3(x.no), x.customer, x.items.map(l => P[l.pid].name
+    + (l.flavors ? '(' + l.flavors.map(f => FL[f].name).join('+') + ')' : '') + '×' + l.qty).join('；'),
+    x.items.reduce((s, l) => s + l.qty, 0), x.subtotal, x.discount, x.total, x.paid, x.change]);
+  const a = agg(o);
+  rows.push([], ['商品', '數量', '營收'], ...PRODUCTS.map(p => [p.name, a.pc[p.id] || 0, a.prev[p.id] || 0]));
+  rows.push([], ['口味', '隻數'], ...FLAVORS.map(f => [f.name, a.fc[f.id] || 0]));
+  rows.push([], ['本月營收', a.rev], ['訂單數', a.n], ['折抵合計', a.disc]);
+  const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+  saveFile(`海龜燒POS-${S.month}.csv`, csv, 'text/csv');
+}
+function exportBackup() {
+  const data = {app: 'turtle-pos', version: 1, exportedAt: new Date().toISOString(), float: S.float, orders: S.all};
+  saveFile(`海龜燒POS-備份-${today()}.json`, JSON.stringify(data), 'application/json').then(ok => {
+    if (ok) { save(KEY_BACKUP, today()); render(); }
+  });
+}
+el('importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let data; try { data = JSON.parse(await f.text()); } catch (err) { alert('這不是有效的備份檔'); return; }
+  const list = (data && data.app === 'turtle-pos' && Array.isArray(data.orders)) ? data.orders.filter(o => o && o.id && o.date && Array.isArray(o.items)) : null;
+  if (!list) { alert('這不是海龜燒 POS 的備份檔'); return; }
+  const ids = new Set(S.all.map(o => o.id)); const added = list.filter(o => !ids.has(o.id)).length;
+  if (!confirm(`備份檔有 ${list.length} 筆訂單，其中 ${added} 筆是新的。\n要還原嗎？（相同的訂單會以備份檔為準）`)) return;
+  const map = new Map(S.all.map(o => [o.id, o])); list.forEach(o => map.set(o.id, o));
+  S.all = [...map.values()]; await DB.put(list);
+  alert(`已還原，新增 ${added} 筆訂單`); render();
+});
 
 function renderModal() {
   const m = S.modal; const box = el('modal');
@@ -321,17 +479,17 @@ function render() {
   renderHeader();
   el('orderScreen').hidden = S.screen !== 'order';
   el('statsScreen').hidden = S.screen !== 'stats';
-  if (S.screen === 'order') renderOrder(priced, sub, total); else renderStats();
-  renderModal(); renderCheckout(total); renderToast();
+  el('monthScreen').hidden = S.screen !== 'month';
+  if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats(); else renderMonth();
+  renderModal(); renderCheckout(total); renderDayModal(); renderToast();
 }
 
 // 跨日自動換新的一天（App 長時間開著時）
 setInterval(() => {
-  const d = load(KEY_DAY);
-  if (d && d.date !== today()) { S.orders = []; S.counted = ''; persistDay(); render(); }
+  if (S.day !== today()) { S.day = today(); S.counted = ''; render(); }
   else renderHeader();
 }, 60 * 1000);
 
-render();
+init();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -77,7 +77,43 @@
     </div>
   </div>
 
+  <!-- 月統計 -->
+  <div id="monthScreen" class="stats-screen" hidden>
+    <div class="stats-left">
+      <div class="month-nav">
+        <button class="nav-btn" data-action="month" data-d="-1">‹</button>
+        <span id="monthTitle" class="month-title"></span>
+        <button id="monthNext" class="nav-btn" data-action="month" data-d="1">›</button>
+      </div>
+      <div id="mKpis" class="kpis"></div>
+      <div class="card">
+        <div class="card-title">每日營收 <span class="hint-text">點長條看當天訂單</span></div>
+        <div id="mDays" class="days"></div>
+      </div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">口味銷量（隻）</div><div id="mFlavors" class="flavor-stats"></div></div>
+        <div class="card"><div class="card-title">商品銷量</div><div id="mProducts"></div></div>
+      </div>
+    </div>
+    <div class="stats-right">
+      <div class="card">
+        <div class="card-title">每日明細</div>
+        <div id="mDaily" class="daily"></div>
+      </div>
+      <div class="card sage">
+        <div class="card-title sage-title">匯出與備份</div>
+        <div class="note">訂單只存在這台 iPad，建議每週下載一次完整備份，存到「檔案」或傳給自己。</div>
+        <button class="ghost-btn" data-action="exportCsv">匯出本月報表（Excel 可開）</button>
+        <button class="ghost-btn" data-action="exportBackup">下載完整備份</button>
+        <button class="ghost-btn subtle" data-action="importBackup">從備份還原…</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
+        <div id="backupInfo" class="note"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="modal"></div>
+  <div id="dayModal"></div>
   <div id="checkout"></div>
   <div id="toast"></div>
 </div>
