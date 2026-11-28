@@ -371,23 +371,24 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .bb-later{color:#5a4300}
 
 /* 剛結帳的單（抄單用） */
-.last-slip{margin:4px 4px 12px;padding:16px 18px;border-radius:24px;background:var(--surface);border:2px dashed var(--a400);display:flex;flex-direction:column;gap:12px}
-.ls-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.ls-tag{padding:4px 12px;border-radius:999px;background:var(--s600);color:#fff;font-weight:700;font-size:14px}
-.ls-no{font-size:40px;line-height:1;color:var(--a700)}
-.ls-meta{font-size:15px;color:var(--n700)}
-.ls-meta b{color:var(--text);font-size:18px}
-.ls-items{display:flex;flex-direction:column;gap:12px}
-.sl-item{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--divider)}
-.sl-item:last-child{border-bottom:0;padding-bottom:0}
-.sl-top{display:flex;align-items:baseline;gap:10px}
-.sl-name{font-size:16px;color:var(--n700);font-weight:600}
-.sl-q{font-family:var(--num);font-size:24px;color:var(--a700)}
-.sl-item.plain .sl-name{font-family:var(--kai);font-size:20px;color:var(--text);font-weight:700}
-.sl-fl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.fl-pill{padding:8px 18px;border-radius:16px;background:var(--a200);color:var(--a800);font-family:var(--kai);font-weight:700;font-size:32px;line-height:1.15}
-.fl-plus{font-size:24px;color:var(--n600);font-weight:700}
-.fl-extra{font-size:17px;color:var(--n700)}
+.last-slip{margin:4px 4px 10px;padding:12px 14px;border-radius:20px;background:var(--surface);border:2px dashed var(--a400);display:flex;flex-direction:column;gap:8px}
+.ls-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ls-tag{padding:3px 10px;border-radius:999px;background:var(--s600);color:#fff;font-weight:700;font-size:13px}
+.ls-no{font-size:28px;line-height:1;color:var(--a700)}
+.ls-meta{font-size:14px;color:var(--n700)}
+.ls-meta b{color:var(--text);font-size:16px}
+.ls-items{display:flex;flex-direction:column}
+.sl-item{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:7px 0;border-bottom:1px solid var(--divider)}
+.sl-item:last-child{border-bottom:0}
+.sl-top{display:flex;align-items:baseline;gap:6px;min-width:96px}
+.sl-name{font-size:14px;color:var(--n700);font-weight:600}
+.sl-q{font-family:var(--num);font-size:18px;color:var(--a700)}
+.sl-item.plain .sl-name{font-size:15px;color:var(--text)}
+.sl-fl{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.fl-pill{padding:4px 12px;border-radius:12px;background:var(--a200);color:var(--a800);font-family:var(--kai);font-weight:700;font-size:22px;line-height:1.2}
+.fl-plus{font-size:16px;color:var(--n600);font-weight:700}
+.fl-extra{font-size:14px;color:var(--n700)}
+.last-slip > .note{font-size:12.5px}
 /* 關帳 */
 .close-day-btn{margin-top:6px;height:56px;font-size:20px}
 .close-sheet{width:480px;display:flex;flex-direction:column;gap:12px}
