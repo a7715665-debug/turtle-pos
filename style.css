@@ -245,15 +245,9 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .mf-actions .danger-btn{margin-top:0}
 
 /* 現金結帳快速鍵 */
-.exact-btn{height:84px;border:0;border-radius:24px;background:var(--s600);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.exact-btn span{font-family:var(--kai);font-weight:700;font-size:24px}
-.exact-btn small{font-size:13px;opacity:.9}
-.exact-btn:active{background:var(--s700)}
-.co-right .quick button{height:64px;font-size:20px;min-width:calc(50% - 4px)}
-.keypad-more summary{cursor:pointer;font-size:14px;color:var(--n700);padding:8px 4px;list-style:none;text-align:center}
-.keypad-more summary::-webkit-details-marker{display:none}
-.keypad-more[open] summary{margin-bottom:6px}
-.keypad-more .keys button{height:56px;font-size:24px}
+.co-right .quick button{height:56px;font-size:19px;min-width:calc(50% - 4px)}
+.co-right .keys button{height:60px;font-size:26px}
+.co-exact{font-family:var(--kai);font-size:14px;color:var(--s700);margin-left:6px;vertical-align:middle}
 
 @media (max-width:1000px){
   .menu-screen{grid-template-columns:1fr;grid-template-rows:minmax(0,40%) minmax(0,1fr)}

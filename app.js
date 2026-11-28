@@ -225,11 +225,11 @@ const actions = {
     else if ((cur + d.k).length <= 6) S.checkout.tendered = (cur === '' || cur === '0') ? d.k.replace(/^0+/, '') || '' : cur + d.k;
   },
   quick: d => { S.checkout.tendered = d.v; },
-  coExact: () => { S.checkout.tendered = String(totals().total); actions.coPay(); },
   coPay: () => {
     const {priced, sub, total} = totals();
     const c = S.checkout; const isT = c.method === 'transfer';
-    const t = isT ? total : parseInt(c.tendered || '0', 10); if (t < total) return;
+    // 現金沒輸入金額 = 收剛好
+    const t = isT || !c.tendered ? total : parseInt(c.tendered, 10); if (t < total) return;
     const now = new Date(); const change = t - total;
     const pend = S.pendingId ? pendingById(S.pendingId) : null;
     const order = withDate({no: nextNo(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
@@ -602,17 +602,17 @@ function renderCheckout(total) {
   } else {
     const t = parseInt(c.tendered || '0', 10); const change = t - total;
     const qs = []; const addQ = v => { if (v > total && !qs.includes(v)) qs.push(v); };
-    [50, 100].forEach(u => addQ(Math.ceil(total / u) * u)); [500, 1000].forEach(addQ); addQ(Math.ceil(total / 1000) * 1000); addQ(Math.ceil(total / 1000) * 1000 + 1000);
+    [50, 100].forEach(u => addQ(Math.ceil(total / u) * u)); [500, 1000].forEach(addQ); addQ(Math.ceil(total / 1000) * 1000);
     qs.sort((x, y) => x - y).splice(4);
-    const changeText = c.tendered ? (change >= 0 ? $(change) : '還差 ' + $(-change)) : '—';
+    const ok = !c.tendered || change >= 0;
+    const changeText = c.tendered ? (change >= 0 ? $(change) : '還差 ' + $(-change)) : '$0';
     left = `<div class="co-box due"><span class="k">應收</span><span class="v">${$(total)}</span></div>
-      <div class="co-box"><span class="k">收款</span><span class="v">${c.tendered ? $(t) : '$0'}</span></div>
-      <div class="co-box chg"><span class="k">找零</span><span class="v${change >= 0 && c.tendered ? ' ok' : ''}">${changeText}</span></div>
-      <button class="primary-btn${t >= total ? '' : ' dim'}" data-action="coPay">完成收款</button>`;
-    right = `<button class="exact-btn" data-action="coExact"><span>收剛好 ${$(total)}</span><small>直接完成，不用找零</small></button>
-      <div class="co-hint">客人給整數鈔票：</div>
+      <div class="co-box"><span class="k">收款</span><span class="v">${c.tendered ? $(t) : `${$(total)} <small class="co-exact">收剛好</small>`}</span></div>
+      <div class="co-box chg"><span class="k">找零</span><span class="v${c.tendered && change >= 0 ? ' ok' : ''}">${changeText}</span></div>
+      <button class="primary-btn${ok ? '' : ' dim'}" data-action="coPay">結帳</button>`;
+    right = `<div class="co-hint">要找零才需要按：客人給的鈔票或金額</div>
       <div class="quick">${qs.map(v => `<button class="${t === v ? 'on' : ''}" data-action="quick" data-v="${v}">${$(v)}</button>`).join('')}</div>
-      <details class="keypad-more"${c.tendered && !qs.includes(t) ? ' open' : ''}><summary>其他金額（數字鍵）</summary>${keys}</details>`;
+      ${keys}`;
   }
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet co-sheet">
     <div class="co-left">
