@@ -27,11 +27,11 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .tab.on{background:var(--text);color:var(--bg)}
 
 /* order screen */
-.order-screen{flex:1;min-height:0;display:flex}
+.order-screen{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .products{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 20px 24px 24px}
 .products section{margin-bottom:22px}
 .products h3{font-family:var(--kai);font-weight:700;font-size:20px;margin:6px 0 12px;color:var(--n800)}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .prod{position:relative;text-align:left;border:0;border-radius:28px;padding:18px 20px;min-height:128px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .08s}
 .prod:active{transform:scale(.97)}
 .prod .name{font-family:var(--kai);font-weight:700;font-size:26px;line-height:1.15}
@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .tone-berry{background:#f7dde4;color:#7a2e44}
 
 /* cart */
-.cart{flex:none;width:384px;margin:0 16px 16px 0;background:var(--n100);border-radius:32px;box-shadow:var(--shadow-md);display:flex;flex-direction:column;overflow:hidden}
+.cart{min-width:0;margin:0 24px 16px 4px;background:var(--n100);border-radius:32px;box-shadow:var(--shadow-md);display:flex;flex-direction:column;overflow:hidden}
 .cart-head{padding:18px 20px 12px;display:flex;flex-direction:column;gap:10px}
 .cart-head .row{display:flex;align-items:center;gap:10px;min-height:36px}
 .cart-title{font-family:var(--kai);font-weight:700;font-size:22px;margin-right:auto}
@@ -318,8 +318,6 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 
 /* 直向 iPad / 小螢幕 */
 @media (max-width:1000px){
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cart{width:340px}
   .stats-screen{grid-template-columns:1fr}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .flavors{grid-template-columns:repeat(3,minmax(0,1fr))}
