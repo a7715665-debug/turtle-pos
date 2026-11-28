@@ -30,7 +30,7 @@
     <main id="products" class="products"></main>
     <aside class="cart">
       <div class="cart-head">
-        <div class="row"><span class="cart-title">訂單 <span id="orderNo" class="num accent"></span></span><button id="todoBtn" class="todo-btn" data-action="todoOpen" hidden></button><button id="pendingBtn" class="pending-btn" data-action="pendOpen" hidden></button><button id="clearBtn" class="link-btn" data-action="clearCart" hidden>清空</button></div>
+        <div class="row"><span class="cart-title">訂單 <span id="orderNo" class="num accent"></span></span><button id="pendingBtn" class="pending-btn" data-action="pendOpen" hidden></button><button id="clearBtn" class="link-btn" data-action="clearCart" hidden>清空</button></div>
         <input id="customer" class="pill-input" placeholder="顧客暱稱或號碼牌" autocomplete="off">
         <div id="pendingInfo" class="pending-info" hidden></div>
       </div>
@@ -75,6 +75,8 @@
         <div class="kv strong"><span>錢櫃應有</span><span id="cashExpect"></span></div>
         <label class="kv">實點現金<input id="counted" class="pill-input num-input" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"></label>
         <div id="diff" class="diff"></div>
+        <button id="closeBtn" class="primary-btn close-day-btn" data-action="closeOpen">關帳（儲存今日資料）</button>
+        <div id="closeInfo" class="note"></div>
       </div>
       <div class="card">
         <div id="recentTitle" class="card-title">今日訂單</div>
@@ -142,7 +144,7 @@
   <div id="dayModal"></div>
   <div id="orderModal"></div>
   <div id="pendModal"></div>
-  <div id="todoModal"></div>
+  <div id="closeModal"></div>
   <div id="preModal"></div>
   <div id="checkout"></div>
   <div id="toast"></div>

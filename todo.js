@@ -1,87 +1,87 @@
 'use strict';
-/* 待製作：結帳後的訂單留著給你抄單／做餐，做完按「完成」 */
+/* 剛結帳的單（抄單用）＋ 關帳 */
 
+// ───── 剛結帳的單：顯示在右邊，點下一個商品就收起 ─────
 const KEY_LAST = 'tpos_last';
-S.lastId = load(KEY_LAST) || null;   // 剛結帳的那一單（顯示在右邊，點下一個商品就收起）
-S.todoOpen = false;
-
-// 今天還沒完成的單（舊單、隔天的單不算，等於打烊自動清空）
-const todoList = () => dayOrders().filter(o => o.todo);
-const doneList = () => dayOrders().filter(o => o.todo === false).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+S.lastId = load(KEY_LAST) || null;
 function setLast(id) { S.lastId = id; save(KEY_LAST, id); }
-function setTodo(o, v) {
-  o.todo = v; if (v === false) o.doneAt = Date.now(); else delete o.doneAt;
-  DB.put([o]);
-}
 
-// 抄單用的品項：名稱 ×數量，下一行寫口味／選項（不寫價格）
+// 口味是主角：大字色塊；商品名稱、數量放旁邊
 function slipItems(items) {
   return items.map(l => {
     const p = P[l.pid];
     const name = p ? pName(p) : l.pid;
-    const d = l.flavors ? l.flavors.map(flName).join(' ＋ ') + (p && p.extra ? ' ＋ ' + p.extra : '')
-      : l.opt ? optName(l.pid, l.opt) : '';
-    return `<div class="sl-item"><span class="sl-name">${esc(name)}</span><span class="sl-q">×${l.qty}</span>${d ? `<span class="sl-d">${esc(d)}</span>` : ''}</div>`;
+    const fl = l.flavors ? l.flavors.map(flName) : l.opt ? [optName(l.pid, l.opt)] : [];
+    const extra = l.flavors && p && p.extra ? p.extra : '';
+    return `<div class="sl-item${fl.length ? '' : ' plain'}">
+      <div class="sl-top"><span class="sl-name">${esc(name)}</span><span class="sl-q">×${l.qty}</span></div>
+      ${fl.length ? `<div class="sl-fl">${fl.map(f => `<span class="fl-pill">${esc(f)}</span>`).join(l.flavors ? '<span class="fl-plus">＋</span>' : '')}${extra ? `<span class="fl-extra">＋${esc(extra)}</span>` : ''}</div>` : ''}
+    </div>`;
   }).join('');
 }
-const slipMeta = o => [o.customer ? `<b>${esc(o.customer)}</b>` : '', o.time,
-  o.phone ? `電話單 ${esc(o.pcode || '')}` : '', o.pay === 'transfer' ? '匯款' : ''].filter(Boolean).join(' · ');
 
-// A：購物車空的時候，顯示剛結帳的那一單
 function lastSlipHtml() {
   const o = S.lastId && S.all.find(x => x.id === S.lastId);
   if (!o || o.date !== S.day) return '';
+  const meta = [o.customer ? `<b>${esc(o.customer)}</b>` : '', o.time, o.phone ? `電話單 ${esc(o.pcode || '')}` : '', o.pay === 'transfer' ? '匯款' : ''].filter(Boolean).join(' · ');
   return `<div class="last-slip">
-    <div class="ls-head"><span class="ls-tag">剛結帳</span><span class="ls-no num">${pad3(o.no)}</span></div>
-    <div class="ls-meta">${slipMeta(o)}</div>
+    <div class="ls-head"><span class="ls-tag">剛結帳</span><span class="ls-no num">${pad3(o.no)}</span><span class="ls-meta">${meta}</span></div>
     <div class="ls-items">${slipItems(o.items)}</div>
-    <div class="ls-foot">
-      <span class="note">點左邊商品就會開始下一單</span>
-      ${o.todo ? `<button class="chip" data-action="todoDone" data-id="${esc(o.id)}">寫好了 ✓</button>` : '<span class="ls-done">已完成</span>'}
-    </div>
+    <div class="note">點左邊商品就會開始下一單</div>
   </div>`;
 }
 
+// ───── 關帳 ─────
+const KEY_CLOSE = 'tpos_closings';
+S.closings = load(KEY_CLOSE) || {};
+S.closeOpen = false;
+
+function closeSummary() {
+  const o = dayOrders(); const a = agg(o);
+  const expect = S.float + a.cash; const counted = parseInt(S.counted, 10);
+  return {n: a.n, rev: a.rev, cash: a.cash, transfer: a.transfer, nT: a.nT, disc: a.disc, float: S.float, expect,
+    counted: isNaN(counted) ? null : counted, diff: isNaN(counted) ? null : counted - expect};
+}
+const fmtDiff = d => d === null ? '沒有輸入' : d === 0 ? '帳目相符' : (d > 0 ? '多 ' : '短少 ') + $(Math.abs(d));
+
 Object.assign(actions, {
-  todoOpen: () => { S.todoOpen = true; },
-  todoClose: () => { S.todoOpen = false; },
-  todoDone: d => {
-    const o = S.all.find(x => x.id === d.id); if (!o) return;
-    setTodo(o, false);
-    if (S.lastId === o.id) setLast(null);
-  },
-  todoBack: d => { const o = S.all.find(x => x.id === d.id); if (o) setTodo(o, true); },
-  todoAll: () => {
-    const list = todoList(); if (!list.length) return;
-    if (!confirm(`把 ${list.length} 張待製作的單全部標成完成？`)) return;
-    list.forEach(o => setTodo(o, false)); setLast(null);
+  closeOpen: () => { if (!dayOrders().length && !confirm('今天還沒有訂單，還是要關帳嗎？')) return; S.closeOpen = true; },
+  closeCancel: () => { S.closeOpen = false; },
+  closeDo: () => {
+    const now = new Date();
+    S.closings[S.day] = {...closeSummary(), ts: now.getTime(), time: hhmm(now)};
+    save(KEY_CLOSE, S.closings); S.closeOpen = false;
+    exportBackup();   // 直接跳出儲存（在 iPad 選「儲存到檔案」）
   },
 });
 
-function renderTodoUI() {
-  const n = todoList().length; const btn = el('todoBtn');
-  btn.hidden = !n;
-  btn.innerHTML = `待製作 <b>${n}</b>`;
+function renderCloseUI() {
+  const c = S.closings[S.day]; const info = el('closeInfo');
+  if (!c) { info.innerHTML = ''; el('closeBtn').textContent = '關帳（儲存今日資料）'; return; }
+  const after = dayOrders().filter(o => (o.ts || 0) > c.ts).length;
+  info.innerHTML = `今天 ${c.time} 已關帳：${c.n} 筆、${$(c.rev)}，現金${fmtDiff(c.diff)}${after ? `<br><b>關帳後又有 ${after} 筆新訂單</b>，要再關帳一次才會存到` : ''}`;
+  el('closeBtn').textContent = after ? '重新關帳（儲存今日資料）' : '再存一次';
 }
 
-function renderTodoModal() {
-  const box = el('todoModal');
-  if (!S.todoOpen) { box.innerHTML = ''; return; }
-  const list = todoList(); const done = doneList().slice(0, 3);
-  box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet todo-sheet">
-    <div class="co-head"><span class="co-title">待製作（${list.length}）</span>
-      ${list.length > 1 ? '<button class="chip" data-action="todoAll">全部完成</button>' : ''}
-      <button class="close" data-action="todoClose">×</button></div>
-    <div class="todo-list">${list.length ? list.map(o => `<div class="todo-card">
-        <div class="tc-head"><span class="tc-no num">${pad3(o.no)}</span><span class="tc-meta">${slipMeta(o)}</span>
-          <button class="pend-pay" data-action="todoDone" data-id="${esc(o.id)}">完成</button></div>
-        <div class="tc-items">${slipItems(o.items)}</div>
-      </div>`).join('') : '<div class="empty"><b>都做完了</b><span>新結帳的單會出現在這裡</span></div>'}
-      ${done.length ? `<div class="todo-done-title">剛完成（按錯可以退回）</div>${done.map(o => `<div class="todo-done">
-        <span class="num">${pad3(o.no)}</span><span class="tc-meta">${slipMeta(o)}</span>
-        <button class="chip" data-action="todoBack" data-id="${esc(o.id)}">退回待製作</button></div>`).join('')}` : ''}
+function renderCloseModal() {
+  const box = el('closeModal');
+  if (!S.closeOpen) { box.innerHTML = ''; return; }
+  const s = closeSummary();
+  box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet close-sheet">
+    <div class="co-head"><span class="co-title">今日關帳</span><button class="close" data-action="closeCancel">×</button></div>
+    <div class="close-big"><span>營業額</span><span class="num">${$(s.rev)}</span></div>
+    <div class="od-sum">
+      <div class="kv"><span>訂單數</span><span>${s.n} 筆</span></div>
+      <div class="kv"><span>現金收入</span><span>${$(s.cash)}</span></div>
+      <div class="kv"><span>匯款收入</span><span>${$(s.transfer)}${s.nT ? `（${s.nT} 筆）` : ''}</span></div>
+      <div class="kv"><span>錢櫃應有（含零用金 ${$(s.float)}）</span><span>${$(s.expect)}</span></div>
+      <div class="kv strong"><span>實點現金</span><span>${s.counted === null ? '—' : $(s.counted)}</span></div>
+      <div class="kv"><span>差額</span><span class="${s.diff === null ? '' : s.diff === 0 ? 'ok-text' : 'bad-text'}">${fmtDiff(s.diff)}</span></div>
     </div>
+    ${s.counted === null ? '<div class="note warn">還沒輸入「實點現金」，建議先點完錢櫃再關帳（也可以直接關）。</div>' : ''}
+    <div class="note">按下後會跳出儲存畫面，請選「<b>儲存到檔案</b>」。所有訂單和今天的關帳紀錄都會存成一個備份檔。</div>
+    <button class="primary-btn" data-action="closeDo">關帳並儲存</button>
   </div></div>`;
 }
 
-el('todoModal').addEventListener('click', e => { if (e.target.classList.contains('scrim')) { S.todoOpen = false; render(); } });
+el('closeModal').addEventListener('click', e => { if (e.target.classList.contains('scrim')) { S.closeOpen = false; render(); } });

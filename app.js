@@ -235,7 +235,7 @@ const actions = {
     const pend = S.pendingId ? pendingById(S.pendingId) : null;
     const order = withDate({no: nextNo(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
       customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime(),
-      pay: isT ? 'transfer' : 'cash', ...(isT && c.ref ? {ref: c.ref} : {}), todo: true,
+      pay: isT ? 'transfer' : 'cash', ...(isT && c.ref ? {ref: c.ref} : {}),
       ...(pend ? {phone: true, pcode: pend.code, pickup: pickupLabel(pend)} : {})}, S.day);
     S.all.push(order); DB.put([order]);
     if (pend) removePending(pend.id); S.pendingId = null; setLast(order.id);
@@ -513,7 +513,7 @@ function exportCsv() {
 }
 function exportBackup() {
   const now = Date.now();
-  const data = {app: 'turtle-pos', version: 3, exportedAt: new Date(now).toISOString(), float: S.float, menu: MENU, pending: S.pending, orders: S.all};
+  const data = {app: 'turtle-pos', version: 3, exportedAt: new Date(now).toISOString(), float: S.float, menu: MENU, pending: S.pending, closings: S.closings, orders: S.all};
   saveFile(`海龜燒POS-備份-${today()}.json`, JSON.stringify(data), 'application/json').then(ok => {
     if (ok) { save(KEY_BACKUP, today()); save(KEY_BACKUP_TS, now); save(KEY_SNOOZE, 0); render(); }
   });
@@ -534,6 +534,10 @@ el('importFile').addEventListener('change', async e => {
   if (Array.isArray(data.pending)) {
     const have = new Set(S.pending.map(p => p.id)); const add = data.pending.filter(p => p && p.id && Array.isArray(p.cart) && !have.has(p.id));
     if (add.length) { S.pending.push(...add); savePending(); menuMsg += `，電話待取 ${add.length} 筆`; }
+  }
+  if (data.closings && typeof data.closings === 'object') {
+    for (const [d, c] of Object.entries(data.closings)) if (!S.closings[d] || (c && c.ts > S.closings[d].ts)) S.closings[d] = c;
+    save(KEY_CLOSE, S.closings);
   }
   alert(`已還原，新增 ${added} 筆訂單${menuMsg}`); render();
 });
@@ -672,10 +676,11 @@ function render() {
   el('menuScreen').hidden = S.screen !== 'menu';
   if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats();
   else if (S.screen === 'month') renderMonth(); else renderMenu();
-  if (S.screen === 'order') { renderPendingUI(); renderTodoUI(); }
+  if (S.screen === 'order') renderPendingUI();
+  if (S.screen === 'stats') renderCloseUI();
   if (S.screen === 'month') renderRemindSetting();
   renderBackupBanner();
-  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderTodoModal(); renderToast();
+  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderCloseModal(); renderToast();
 }
 
 // 跨日自動換新的一天（App 長時間開著時）

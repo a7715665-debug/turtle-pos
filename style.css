@@ -370,36 +370,29 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .bb-btn{border:0;border-radius:999px;padding:9px 20px;background:#5a4300;color:#fff1c9;font-weight:700;font-size:15px}
 .bb-later{color:#5a4300}
 
-/* 待製作 */
-.todo-btn{border:0;border-radius:999px;padding:7px 12px;background:var(--accent);color:var(--bg);font-weight:700;font-size:14px}
-.todo-btn b{display:inline-block;min-width:16px;margin-left:2px}
-.last-slip{margin:4px 4px 12px;padding:16px 18px;border-radius:24px;background:var(--surface);border:2px dashed var(--a400, var(--accent));display:flex;flex-direction:column;gap:10px}
-.ls-head{display:flex;align-items:center;gap:12px}
+/* 剛結帳的單（抄單用） */
+.last-slip{margin:4px 4px 12px;padding:16px 18px;border-radius:24px;background:var(--surface);border:2px dashed var(--a400);display:flex;flex-direction:column;gap:12px}
+.ls-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ls-tag{padding:4px 12px;border-radius:999px;background:var(--s600);color:#fff;font-weight:700;font-size:14px}
-.ls-no{font-size:44px;line-height:1;color:var(--a700)}
-.ls-meta,.tc-meta{font-size:15px;color:var(--n700)}
-.ls-meta b,.tc-meta b{color:var(--text);font-size:17px}
-.ls-items,.tc-items{display:flex;flex-direction:column;gap:8px}
-.sl-item{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:baseline;padding-bottom:8px;border-bottom:1px solid var(--divider)}
+.ls-no{font-size:40px;line-height:1;color:var(--a700)}
+.ls-meta{font-size:15px;color:var(--n700)}
+.ls-meta b{color:var(--text);font-size:18px}
+.ls-items{display:flex;flex-direction:column;gap:12px}
+.sl-item{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--divider)}
 .sl-item:last-child{border-bottom:0;padding-bottom:0}
-.sl-name{font-family:var(--kai);font-weight:700;font-size:24px}
-.sl-q{font-family:var(--num);font-size:26px;color:var(--a700)}
-.sl-d{grid-column:1 / 3;font-size:19px;color:var(--n800)}
-.ls-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ls-done{font-size:14px;color:var(--s700);font-weight:700}
-.todo-sheet{width:820px;display:flex;flex-direction:column;gap:12px}
-.todo-sheet .co-head .chip{margin-left:auto}
-.todo-sheet .co-head .chip + .close{margin-left:8px}
-.todo-list{max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
-.todo-list .empty{grid-column:1 / 3;padding:40px 0}
-.todo-card{padding:14px 16px;border-radius:22px;background:var(--n100);display:flex;flex-direction:column;gap:10px}
-.tc-head{display:flex;align-items:center;gap:10px}
-.tc-no{font-size:34px;line-height:1;color:var(--a700)}
-.tc-head .tc-meta{flex:1;min-width:0}
-.todo-card .sl-name{font-size:21px}
-.todo-card .sl-q{font-size:22px}
-.todo-card .sl-d{font-size:17px}
-.todo-done-title{grid-column:1 / 3;font-size:13.5px;color:var(--n700);margin-top:6px}
-.todo-done{grid-column:1 / 3;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:16px;background:var(--n100);opacity:.8}
-.todo-done .tc-meta{flex:1}
-@media (max-width:1000px){.todo-sheet{width:auto}.todo-list{grid-template-columns:1fr}.todo-list .empty,.todo-done-title,.todo-done{grid-column:auto}}
+.sl-top{display:flex;align-items:baseline;gap:10px}
+.sl-name{font-size:16px;color:var(--n700);font-weight:600}
+.sl-q{font-family:var(--num);font-size:24px;color:var(--a700)}
+.sl-item.plain .sl-name{font-family:var(--kai);font-size:20px;color:var(--text);font-weight:700}
+.sl-fl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fl-pill{padding:8px 18px;border-radius:16px;background:var(--a200);color:var(--a800);font-family:var(--kai);font-weight:700;font-size:32px;line-height:1.15}
+.fl-plus{font-size:24px;color:var(--n600);font-weight:700}
+.fl-extra{font-size:17px;color:var(--n700)}
+/* 關帳 */
+.close-day-btn{margin-top:6px;height:56px;font-size:20px}
+.close-sheet{width:480px;display:flex;flex-direction:column;gap:12px}
+.close-big{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;color:var(--n700)}
+.close-big .num{font-size:40px;color:var(--a700)}
+.ok-text{color:var(--s700);font-weight:700}
+.bad-text{color:#b3412e;font-weight:700}
+.note.warn{color:#8a5a00}
