@@ -11,11 +11,15 @@ function slipItems(items) {
   return items.map(l => {
     const p = P[l.pid];
     const name = p ? pName(p) : l.pid;
-    const fl = l.flavors ? l.flavors.map(flName) : l.opt ? [optName(l.pid, l.opt)] : [];
+    // 同口味合併成「口味 ×2」
+    const fl = [];
+    (l.flavors ? l.flavors.map(flName) : l.opt ? [optName(l.pid, l.opt)] : []).forEach(n => {
+      const hit = fl.find(x => x.n === n); if (hit) hit.c++; else fl.push({n, c: 1});
+    });
     const extra = l.flavors && p && p.extra ? p.extra : '';
     return `<div class="sl-item${fl.length ? '' : ' plain'}">
       <div class="sl-top"><span class="sl-name">${esc(name)}</span><span class="sl-q">×${l.qty}</span></div>
-      ${fl.length ? `<div class="sl-fl">${fl.map(f => `<span class="fl-pill">${esc(f)}</span>`).join(l.flavors ? '<span class="fl-plus">＋</span>' : '')}${extra ? `<span class="fl-extra">＋${esc(extra)}</span>` : ''}</div>` : ''}
+      ${fl.length ? `<div class="sl-fl">${fl.map(f => `<span class="fl-pill">${esc(f.n)}${f.c > 1 ? `<span class="fl-x">×${f.c}</span>` : ''}</span>`).join(l.flavors ? '<span class="fl-plus">＋</span>' : '')}${extra ? `<span class="fl-extra">＋${esc(extra)}</span>` : ''}</div>` : ''}
     </div>`;
   }).join('');
 }

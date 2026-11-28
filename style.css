@@ -381,6 +381,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .sl-item.plain .sl-name{font-size:15px;color:var(--text)}
 .sl-fl{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .fl-pill{padding:4px 12px;border-radius:12px;background:var(--a200);color:var(--a800);font-family:var(--kai);font-weight:700;font-size:22px;line-height:1.2}
+.fl-x{font-family:var(--num);font-size:18px;margin-left:6px;color:var(--a700)}
 .fl-plus{font-size:16px;color:var(--n600);font-weight:700}
 .fl-extra{font-size:14px;color:var(--n700)}
 .last-slip > .note{font-size:12.5px}
