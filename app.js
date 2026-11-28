@@ -126,7 +126,7 @@ const DB = {
 const withDate = (o, date) => ({...o, date, id: `${date}#${o.no}`});
 const orderFp = o => [o.no, o.time, o.total, o.items.map(l => l.pid + (l.flavors || []).join('+') + 'x' + l.qty).join(',')].join('|');
 const DEMO_FP = new Set(seed().map(orderFp));
-const KEY_MENU = 'tpos_menu';
+const KEY_MENU = 'tpos_menu', KEY_COUNTED = 'tpos_counted';
 { const m = load(KEY_MENU); if (m && Array.isArray(m.products) && Array.isArray(m.flavors)) applyMenu(m); }
 function saveMenu() { save(KEY_MENU, MENU); applyMenu(MENU); }
 const isDemo = o => !o.ts && DEMO_FP.has(orderFp(o));
@@ -156,6 +156,7 @@ async function init() {
     if (DB.db) localStorage.removeItem(KEY_DAY);
   }
   S.float = load(KEY_FLOAT) ?? 2000;
+  const cnt = load(KEY_COUNTED); if (cnt && cnt.date === S.day) S.counted = cnt.v || '';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.ready = true; render();
 }
@@ -313,7 +314,7 @@ el('float').addEventListener('input', e => {
   S.float = parseInt(v || '0', 10) || 0; save(KEY_FLOAT, S.float); render();
 });
 el('counted').addEventListener('input', e => {
-  const v = digits(e.target.value); e.target.value = v; S.counted = v; render();
+  const v = digits(e.target.value); e.target.value = v; S.counted = v; save(KEY_COUNTED, {date: S.day, v}); render();
 });
 function setInput(id, v) { const i = el(id); if (document.activeElement !== i && i.value !== v) i.value = v; }
 
@@ -453,6 +454,21 @@ function pctText(cur, prev) {
   return `比上月 ${p >= 0 ? '+' : ''}${p}%`;
 }
 
+// 每天的現金對帳：實點現金（關帳時存的，今天則用正在輸入的）− 錢櫃應有（零用金＋現金收入，依目前訂單重算）
+function dayCash(date) {
+  const c = (S.closings || {})[date]; const isToday = date === today();
+  const raw = c && c.counted != null ? c.counted : isToday && S.counted !== '' ? parseInt(S.counted, 10) : null;
+  const float = c ? c.float : S.float;
+  const expect = float + agg(dayOrders(date)).cash;
+  return {counted: raw, expect, float, closed: !!c, diff: raw === null || isNaN(raw) ? null : raw - expect};
+}
+const diffShort = d => d === 0 ? '相符' : (d > 0 ? '多 ' : '短少 ') + $(Math.abs(d));
+const cashTag = c => c.diff === null ? `<span class="ctag none">${c.closed ? '沒點現金' : '未關帳'}</span>`
+  : `<span class="ctag ${c.diff === 0 ? 'ok' : 'bad'}">${diffShort(c.diff)}</span>`;
+function dayCashHtml(date) {
+  const c = dayCash(date);
+  return `<div class="day-cash">現金對帳：錢櫃應有 <b>${$(c.expect)}</b>（零用金 ${$(c.float)}）・實點 <b>${c.counted === null ? '—' : $(c.counted)}</b> ${cashTag(c)}</div>`;
+}
 function renderMonth() {
   const ym = S.month; const [y, m] = ym.split('-').map(Number);
   el('monthTitle').textContent = `${y} 年 ${m} 月`;
@@ -470,7 +486,10 @@ function renderMonth() {
     ['平均客單', $(a.avg), false, open.length ? `日均營收 ${$(Math.round(a.rev / open.length))}` : ''],
     ['海龜售出（隻）', a.turtles, false, pa.turtles ? `上月 ${pa.turtles} 隻` : ''],
   ]);
-  el('mPay').innerHTML = a.n ? `<span>現金 <b>${$(a.cash)}</b>（${a.n - a.nT} 筆）</span><span>匯款 <b>${$(a.transfer)}</b>（${a.nT} 筆）</span>` : '';
+  const cashDays = open.map(x => dayCash(x.date)).filter(c => c.diff !== null);
+  const mDiff = cashDays.reduce((s, c) => s + c.diff, 0); const unCounted = open.length - cashDays.length;
+  el('mPay').innerHTML = a.n ? `<span>現金 <b>${$(a.cash)}</b>（${a.n - a.nT} 筆）</span><span>匯款 <b>${$(a.transfer)}</b>（${a.nT} 筆）</span>
+    <span>現金差額合計 <b class="${mDiff === 0 ? 'ok-text' : 'bad-text'}">${cashDays.length ? diffShort(mDiff) : '—'}</b>${unCounted ? `（${unCounted} 天沒點現金）` : ''}</span>` : '';
   const maxD = Math.max(1, ...byDay.map(x => x.v)); const td = today();
   el('mDays').innerHTML = byDay.map(x => `<button class="day${x.n ? '' : ' none'}" ${x.n ? `data-action="dayOpen" data-date="${x.date}"` : 'disabled'}>
     <div class="dbar${x.v === maxD && x.v ? ' max' : ''}" style="height:${Math.round(x.v / maxD * 150)}px"></div>
@@ -479,7 +498,7 @@ function renderMonth() {
   el('mProducts').innerHTML = productHtml(a);
   el('mOptStats').innerHTML = optStatsHtml(a);
   el('mDaily').innerHTML = open.length ? open.slice().reverse().map(x => `<button class="drow" data-action="dayOpen" data-date="${x.date}">
-    <span class="dd">${dateLabel(x.date)}</span><span class="dn">${x.n} 單</span><span class="dv">${$(x.v)}</span><span class="chev">›</span></button>`).join('')
+    <span class="dd">${dateLabel(x.date)}</span><span class="dn">${x.n} 單</span>${cashTag(dayCash(x.date))}<span class="dv">${$(x.v)}</span><span class="chev">›</span></button>`).join('')
     : '<div class="note">這個月還沒有訂單</div>';
   const last = load(KEY_BACKUP);
   const demo = demoOrders().length;
@@ -494,6 +513,7 @@ function renderDayModal() {
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet day-sheet">
     <div class="co-head"><span class="co-title">${dateLabel(d)}</span><button class="close" data-action="dayClose">×</button></div>
     <div class="day-sum"><span>營收 <b>${$(a.rev)}</b></span><span>訂單 <b>${a.n}</b></span><span>客單 <b>${$(a.avg)}</b></span><span>海龜 <b>${a.turtles}</b> 隻</span>${a.disc ? `<span>折抵 <b>${$(a.disc)}</b></span>` : ''}</div>
+    ${dayCashHtml(d)}
     <div class="day-list">${o.slice().reverse().map(orderRow).join('') || '<div class="note">沒有訂單</div>'}</div>
   </div></div>`;
 }
