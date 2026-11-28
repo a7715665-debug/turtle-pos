@@ -2,33 +2,51 @@
 /* 看海過日子 · 海龜燒 POS — 依 Claude Design 原型實作 */
 
 // ───── 商品資料 ─────
-const FLAVORS = [
-  {id:'cocoa',name:'可可奶酥',plus:0,hot:true},{id:'salted',name:'金沙奶皇',plus:0,hot:true},
-  {id:'cheese',name:'牽絲起司',plus:0,hot:true},{id:'coconut',name:'椰香奶酥',plus:0},
-  {id:'blueberry',name:'藍莓醬',plus:0},{id:'custard',name:'香草卡士達',plus:10,limited:true},
-  {id:'matcha',name:'靜岡抹茶奶酥',plus:10,limited:true},{id:'hidden',name:'隱藏口味',plus:10},
-];
-const FL = Object.fromEntries(FLAVORS.map(f => [f.id, f]));
-const PRODUCTS = [
-  {id:'turtle2',name:'海龜燒',sub:'2入・選兩種口味',price:60,flavored:true,group:'海龜燒',tone:'accent'},
-  {id:'home5',name:'海龜的家',sub:'5入・2隻海龜＋小琉球原味',price:100,flavored:true,group:'海龜燒',tone:'accent'},
-  {id:'tea',name:'海龜冰茶',sub:'加購價 $40・原價 $50',price:50,deal:40,group:'飲品',tone:'sea'},
-  {id:'thai',name:'泰式奶茶',sub:'加購價 $60・原價 $70',price:70,deal:60,group:'飲品',tone:'sea'},
-  {id:'tiramisu',name:'提拉米蘇',sub:'1–2人份',price:180,group:'手作甜點',tone:'sage'},
-  {id:'basque2',name:'焦香巴斯克 2吋',sub:'乳酪蛋糕',price:100,group:'手作甜點',tone:'sage'},
-  {id:'basque6',name:'焦香巴斯克 6吋',sub:'乳酪蛋糕',price:600,group:'手作甜點',tone:'sage'},
-  {id:'popsicle',name:'海龜冰棒',sub:'單支・6種口味',price:80,group:'甜品',tone:'berry',
-    note:'單支 $80，可以一次混搭不同口味',
-    opts:[{id:'strawberry',name:'草莓'},{id:'mango',name:'芒果'},{id:'yakult',name:'多多'},{id:'passion',name:'百香果'},{id:'milk',name:'牛奶'},{id:'choco',name:'巧克力'}]},
-  {id:'lollipop',name:'棒棒糖',sub:'一支 $25・買十送一',price:25,group:'甜品',tone:'berry',bulk:{buy:10,free:1},
-    note:'一支 $25，買十送一：同一張訂單每 11 支其中 1 支免費，口味可混搭',
-    opts:[{id:'plain',name:'原味'},{id:'plum',name:'梅子'},{id:'strawberry',name:'草莓'},{id:'grape',name:'葡萄'},{id:'peach',name:'水蜜桃'},{id:'mango',name:'芒果'},{id:'pomegranate',name:'石榴'}]},
-];
-const P = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
-const GROUPS = ['海龜燒', '飲品', '甜品', '手作甜點'];
-const optName = (pid, id) => (P[pid].opts || []).find(o => o.id === id)?.name || id;
+// 預設菜單。在 iPad「菜單設定」改過之後，以存在 iPad 裡的版本為準。
+// 商品／口味刪除時只標記 deleted，舊訂單和統計仍然找得到名稱。
+const DEFAULT_MENU = {
+  groups: ['海龜燒', '飲品', '甜品', '手作甜點'],
+  flavors: [
+    {id:'cocoa',name:'可可奶酥',plus:0,hot:true},{id:'salted',name:'金沙奶皇',plus:0,hot:true},
+    {id:'cheese',name:'牽絲起司',plus:0,hot:true},{id:'coconut',name:'椰香奶酥',plus:0},
+    {id:'blueberry',name:'藍莓醬',plus:0},{id:'custard',name:'香草卡士達',plus:10,limited:true},
+    {id:'matcha',name:'靜岡抹茶奶酥',plus:10,limited:true},{id:'hidden',name:'隱藏口味',plus:10},
+  ],
+  products: [
+    {id:'turtle2',type:'turtle',name:'海龜燒',sub:'2入・選兩種口味',price:60,group:'海龜燒',tone:'accent',note:'2隻海龜選兩種口味，可選同口味'},
+    {id:'home5',type:'turtle',name:'海龜的家',sub:'5入・2隻海龜＋小琉球原味',price:100,group:'海龜燒',tone:'accent',note:'2隻海龜選兩種口味，另附小琉球字型原味雞蛋糕 ×3',extra:'小琉球×3'},
+    {id:'tea',type:'simple',name:'海龜冰茶',sub:'加購價 $40・原價 $50',price:50,deal:40,group:'飲品',tone:'sea'},
+    {id:'thai',type:'simple',name:'泰式奶茶',sub:'加購價 $60・原價 $70',price:70,deal:60,group:'飲品',tone:'sea'},
+    {id:'tiramisu',type:'simple',name:'提拉米蘇',sub:'1–2人份',price:180,group:'手作甜點',tone:'sage'},
+    {id:'basque2',type:'simple',name:'焦香巴斯克 2吋',sub:'乳酪蛋糕',price:100,group:'手作甜點',tone:'sage'},
+    {id:'basque6',type:'simple',name:'焦香巴斯克 6吋',sub:'乳酪蛋糕',price:600,group:'手作甜點',tone:'sage'},
+    {id:'popsicle',type:'options',name:'海龜冰棒',sub:'單支・6種口味',price:80,group:'甜品',tone:'berry',
+      note:'單支 $80，可以一次混搭不同口味',
+      opts:[{id:'strawberry',name:'草莓'},{id:'mango',name:'芒果'},{id:'yakult',name:'多多'},{id:'passion',name:'百香果'},{id:'milk',name:'牛奶'},{id:'choco',name:'巧克力'}]},
+    {id:'lollipop',type:'options',name:'棒棒糖',sub:'一支 $25・買十送一',price:25,group:'甜品',tone:'berry',bulk:{buy:10,free:1},
+      note:'一支 $25，買十送一：同一張訂單每 11 支其中 1 支免費，口味可混搭',
+      opts:[{id:'plain',name:'原味'},{id:'plum',name:'梅子'},{id:'strawberry',name:'草莓'},{id:'grape',name:'葡萄'},{id:'peach',name:'水蜜桃'},{id:'mango',name:'芒果'},{id:'pomegranate',name:'石榴'}]},
+  ],
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let MENU, FLAVORS, FL, PRODUCTS, P, GROUPS;
+function applyMenu(m) {
+  MENU = m;
+  FLAVORS = m.flavors; FL = Object.fromEntries(FLAVORS.map(f => [f.id, f]));
+  PRODUCTS = m.products.map(p => ({...p, flavored: p.type === 'turtle', opts: p.type === 'options' ? (p.opts || []) : null,
+    deal: p.type === 'simple' && p.deal ? p.deal : null, bulk: p.type === 'options' && p.bulk ? p.bulk : null}));
+  P = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
+  GROUPS = [...m.groups]; PRODUCTS.forEach(p => { if (!p.deleted && !GROUPS.includes(p.group)) GROUPS.push(p.group); });
+}
+applyMenu(clone(DEFAULT_MENU));
+const live = x => !x.deleted;                 // 沒被刪除
+const onSale = x => !x.deleted && !x.hidden;  // 點單畫面看得到
+const pName = p => p.name || '（未命名）';
+const optName = (pid, id) => ((P[pid] && P[pid].opts) || []).find(o => o.id === id)?.name || id;
+const flName = id => FL[id] ? FL[id].name : id;
+const bulkText = b => `買${b.buy}送${b.free}`;
 // 品項文字：海龜燒(可可奶酥+金沙奶皇)、海龜冰棒(芒果)
-const lineLabel = l => P[l.pid].name + (l.flavors ? '(' + l.flavors.map(f => FL[f].name).join('+') + ')' : l.opt ? '(' + optName(l.pid, l.opt) + ')' : '');
+const lineLabel = l => P[l.pid].name + (l.flavors ? '(' + l.flavors.map(flName).join('+') + ')' : l.opt ? '(' + optName(l.pid, l.opt) + ')' : '');
 
 // ───── 工具 ─────
 const $ = n => '$' + n.toLocaleString('en-US');
@@ -38,7 +56,7 @@ const el = id => document.getElementById(id);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const digits = v => v.replace(/\D/g, '');
 
-function unitPrice(pid, flavors) { return P[pid].price + (flavors || []).reduce((s, f) => s + FL[f].plus, 0); }
+function unitPrice(pid, flavors) { return P[pid].price + (flavors || []).reduce((s, f) => s + (FL[f] ? FL[f].plus || 0 : 0), 0); }
 // 每份海龜燒可讓一杯飲品用加購價
 // 買十送一：同一張訂單每 11 支送 1 支（不分口味）
 function priceCart(cart) {
@@ -108,6 +126,9 @@ const DB = {
 const withDate = (o, date) => ({...o, date, id: `${date}#${o.no}`});
 const orderFp = o => [o.no, o.time, o.total, o.items.map(l => l.pid + (l.flavors || []).join('+') + 'x' + l.qty).join(',')].join('|');
 const DEMO_FP = new Set(seed().map(orderFp));
+const KEY_MENU = 'tpos_menu';
+{ const m = load(KEY_MENU); if (m && Array.isArray(m.products) && Array.isArray(m.flavors)) applyMenu(m); }
+function saveMenu() { save(KEY_MENU, MENU); applyMenu(MENU); }
 const isDemo = o => !o.ts && DEMO_FP.has(orderFp(o));
 const demoOrders = () => S.all.filter(isDemo);
 
@@ -117,6 +138,7 @@ const S = {
   cart: savedCart?.cart || [], customer: savedCart?.customer || '', discount: savedCart?.discount || 0,
   discOpen: false, modal: null, checkout: null, toast: null, dayView: null,
   all: [], float: 2000, counted: '', ready: false,
+  menuTab: 'products', menuSel: null, menuRev: 0,
 };
 const dayOrders = (d = S.day) => S.all.filter(o => o.date === d).sort((a, b) => a.no - b.no);
 const nextNo = () => Math.max(0, ...dayOrders().map(o => o.no)) + 1;
@@ -200,6 +222,7 @@ const actions = {
     else if ((cur + d.k).length <= 6) S.checkout.tendered = (cur === '' || cur === '0') ? d.k.replace(/^0+/, '') || '' : cur + d.k;
   },
   quick: d => { S.checkout.tendered = d.v; },
+  coExact: () => { S.checkout.tendered = String(totals().total); actions.coPay(); },
   coPay: () => {
     const {priced, sub, total} = totals();
     const c = S.checkout; const isT = c.method === 'transfer';
@@ -278,20 +301,20 @@ function setInput(id, v) { const i = el(id); if (document.activeElement !== i &&
 // ───── 畫面 ─────
 function renderHeader() {
   el('clock').textContent = new Date().toLocaleDateString('zh-TW', {month: 'long', day: 'numeric', weekday: 'short'});
-  el('tabs').innerHTML = [['order', '點單'], ['stats', '今日統計'], ['month', '月統計']].map(([v, n]) =>
+  el('tabs').innerHTML = [['order', '點單'], ['stats', '今日統計'], ['month', '月統計'], ['menu', '菜單設定']].map(([v, n]) =>
     `<button class="tab${S.screen === v ? ' on' : ''}" data-action="tab" data-v="${v}">${n}</button>`).join('');
 }
 
 function renderOrder(priced, sub, total) {
   const hasFlavored = S.cart.some(c => P[c.pid].flavored);
-  el('products').innerHTML = GROUPS.map(g => `<section><h3>${g}</h3><div class="grid">${
-    PRODUCTS.filter(p => p.group === g).map(p => {
+  el('products').innerHTML = GROUPS.filter(g => PRODUCTS.some(p => p.group === g && onSale(p))).map(g => `<section><h3>${esc(g)}</h3><div class="grid">${
+    PRODUCTS.filter(p => p.group === g && onSale(p)).map(p => {
       const n = S.cart.filter(c => c.pid === p.id).reduce((a, c) => a + c.qty, 0);
       return `<button class="prod tone-${p.tone}" data-action="product" data-id="${p.id}">
-        <div style="display:flex;flex-direction:column;gap:2px"><span class="name">${p.name}</span><span class="sub">${p.sub}</span></div>
+        <div style="display:flex;flex-direction:column;gap:2px"><span class="name">${esc(pName(p))}</span><span class="sub">${esc(p.sub || '')}</span></div>
         <span class="price">${$(p.price)}</span>
         ${p.deal && hasFlavored ? `<span class="deal">$${p.deal} 適用</span>` : ''}
-        ${p.bulk && n % 11 === 10 ? '<span class="deal">下一支免費</span>' : p.bulk && n >= 11 ? `<span class="deal">已送 ${Math.floor(n / 11)} 支</span>` : ''}
+        ${p.bulk ? (n % (p.bulk.buy + p.bulk.free) >= p.bulk.buy ? '<span class="deal">下一件免費</span>' : n >= p.bulk.buy + p.bulk.free ? `<span class="deal">已送 ${Math.floor(n / (p.bulk.buy + p.bulk.free)) * p.bulk.free} 件</span>` : '') : ''}
         ${n ? `<span class="badge">${n}</span>` : ''}
       </button>`;
     }).join('')}</div></section>`).join('');
@@ -305,11 +328,11 @@ function renderOrder(priced, sub, total) {
     : priced.map(l => {
       const p = P[l.pid];
       const detail = l.flavors
-        ? l.flavors.map(f => FL[f].name + (FL[f].plus ? '(+10)' : '')).join(' ＋ ') + (l.pid === 'home5' ? ' ＋ 小琉球×3' : '')
-        : l.opt ? optName(l.pid, l.opt) + (l.free ? `（含買十送一 ${l.free} 支）` : '')
+        ? itemDetail(l)
+        : l.opt ? itemDetail(l)
         : p.deal ? (l.cheap === l.qty ? '加購價 $' + p.deal : l.cheap ? `${l.cheap} 杯加購價，${l.qty - l.cheap} 杯原價` : `原價 $${p.price}（未搭配海龜燒）`) : '';
       return `<div class="line" data-action="editLine" data-key="${l.key}">
-        <div class="info"><span class="lname">${p.name}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</div>
+        <div class="info"><span class="lname">${esc(pName(p))}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</div>
         <div class="right"><span class="lprice">${$(l.line)}</span>
           <div class="stepper"><button data-action="dec" data-key="${l.key}">−</button><span>${l.qty}</span><button data-action="inc" data-key="${l.key}">+</button></div>
         </div></div>`;
@@ -331,22 +354,22 @@ function renderOrder(priced, sub, total) {
 
 // 統計彙總（今日、月份、單日共用）
 function agg(list) {
-  const pc = {}, fc = {}, prev = {}, oc = {}; let rev = 0, disc = 0, cash = 0, transfer = 0, nT = 0;
+  const pc = {}, fc = {}, prev = {}, oc = {}; let rev = 0, disc = 0, cash = 0, transfer = 0, nT = 0, turtles = 0;
   list.forEach(x => { rev += x.total; disc += x.discount;
     if (x.pay === 'transfer') { transfer += x.total; nT++; } else cash += x.total;
     x.items.forEach(l => {
     pc[l.pid] = (pc[l.pid] || 0) + l.qty; prev[l.pid] = (prev[l.pid] || 0) + l.line;
-    (l.flavors || []).forEach(f => fc[f] = (fc[f] || 0) + l.qty);
+    (l.flavors || []).forEach(f => fc[f] = (fc[f] || 0) + l.qty); turtles += (l.flavors || []).length * l.qty;
     if (l.opt) { const o = oc[l.pid] = oc[l.pid] || {}; o[l.opt] = (o[l.opt] || 0) + l.qty; } }); });
-  return {rev, disc, n: list.length, avg: list.length ? Math.round(rev / list.length) : 0, turtles: ((pc.turtle2 || 0) + (pc.home5 || 0)) * 2, pc, fc, prev, oc, cash, transfer, nT};
+  return {rev, disc, n: list.length, avg: list.length ? Math.round(rev / list.length) : 0, turtles, pc, fc, prev, oc, cash, transfer, nT};
 }
 const kpiHtml = rows => rows.map(([k, v, hero, d]) => `<div class="kpi${hero ? ' hero' : ''}"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`).join('');
-function flavorHtml(a) { return barsHtml(FLAVORS.map(f => ({name: f.name, n: a.fc[f.id] || 0}))); }
+function flavorHtml(a) { return barsHtml(FLAVORS.filter(f => live(f) || a.fc[f.id]).map(f => ({name: esc(f.name), n: a.fc[f.id] || 0}))); }
 // 冰棒、棒棒糖等有口味的商品，各一張口味排行卡
-const OPT_PRODUCTS = PRODUCTS.filter(p => p.opts);
+const optProducts = a => PRODUCTS.filter(p => p.opts && (live(p) || a.pc[p.id]));
+const optRows = (p, a) => p.opts.filter(o => live(o) || (a.oc[p.id] || {})[o.id]).map(o => ({name: esc(o.name), n: (a.oc[p.id] || {})[o.id] || 0}));
 function optStatsHtml(a) {
-  return OPT_PRODUCTS.map(p => `<div class="card"><div class="card-title">${p.name}口味（支）</div><div class="flavor-stats">${
-    barsHtml(p.opts.map(o => ({name: o.name, n: (a.oc[p.id] || {})[o.id] || 0})))}</div></div>`).join('');
+  return optProducts(a).map(p => `<div class="card"><div class="card-title">${esc(pName(p))}口味（件）</div><div class="flavor-stats">${barsHtml(optRows(p, a))}</div></div>`).join('');
 }
 function barsHtml(rows) {
   const fl = rows.sort((x, y) => y.n - x.n);
@@ -355,12 +378,12 @@ function barsHtml(rows) {
     <div class="track"><div class="fill${i < 3 && f.n ? ' top' : ''}" style="width:${Math.round(f.n / maxF * 100)}%"></div></div><span class="fc">${f.n}</span></div>`).join('');
 }
 function productHtml(a) {
-  return PRODUCTS.map(p => ({name: p.name, n: a.pc[p.id] || 0, rev: a.prev[p.id] || 0})).sort((x, y) => y.n - x.n || y.rev - x.rev)
+  return PRODUCTS.filter(p => live(p) || a.pc[p.id]).map(p => ({name: esc(pName(p)), n: a.pc[p.id] || 0, rev: a.prev[p.id] || 0})).sort((x, y) => y.n - x.n || y.rev - x.rev)
     .map(p => `<div class="prow"><span class="pn">${p.name}</span><span class="pq">×${p.n}</span><span class="pr">${$(p.rev)}</span></div>`).join('');
 }
 const orderRow = x => `<div class="rrow tap" data-action="orderOpen" data-id="${esc(x.id)}">
     <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${x.pay === 'transfer' ? '<span class="pay-tag">匯款</span>' : ''}${$(x.total)}</span>
-    <span></span><span class="rsum">${x.items.map(l => P[l.pid].name + (l.qty > 1 ? '×' + l.qty : '')).join('、')}${x.discount ? `（折抵 ${$(x.discount)}）` : ''}</span></div>`;
+    <span></span><span class="rsum">${x.items.map(l => esc(P[l.pid] ? P[l.pid].name : l.pid) + (l.qty > 1 ? '×' + l.qty : '')).join('、')}${x.discount ? `（折抵 ${$(x.discount)}）` : ''}</span></div>`;
 
 function renderStats() {
   const o = dayOrders(); const a = agg(o);
@@ -472,15 +495,15 @@ function exportCsv() {
   const rows = o.map(x => [x.date, x.time, pad3(x.no), x.customer, x.items.map(l => lineLabel(l) + '×' + l.qty + (l.free ? `(送${l.free})` : '')).join('；'),
     x.items.reduce((s, l) => s + l.qty, 0), x.subtotal, x.discount, x.total, x.pay === 'transfer' ? '匯款' : '現金', x.paid, x.change, x.ref || '']);
   const a = agg(o);
-  rows.push([], ['商品', '數量', '營收'], ...PRODUCTS.map(p => [p.name, a.pc[p.id] || 0, a.prev[p.id] || 0]));
-  rows.push([], ['海龜燒口味', '隻數'], ...FLAVORS.map(f => [f.name, a.fc[f.id] || 0]));
-  OPT_PRODUCTS.forEach(p => rows.push([], [p.name + '口味', '支數'], ...p.opts.map(o => [o.name, (a.oc[p.id] || {})[o.id] || 0])));
+  rows.push([], ['商品', '數量', '營收'], ...PRODUCTS.filter(p => live(p) || a.pc[p.id]).map(p => [p.name, a.pc[p.id] || 0, a.prev[p.id] || 0]));
+  rows.push([], ['海龜燒口味', '隻數'], ...FLAVORS.filter(f => live(f) || a.fc[f.id]).map(f => [f.name, a.fc[f.id] || 0]));
+  optProducts(a).forEach(p => rows.push([], [p.name + '口味', '件數'], ...p.opts.filter(o => live(o) || (a.oc[p.id] || {})[o.id]).map(o => [o.name, (a.oc[p.id] || {})[o.id] || 0])));
   rows.push([], ['本月營收', a.rev], ['現金收入', a.cash], ['匯款收入', a.transfer], ['訂單數', a.n], ['匯款筆數', a.nT], ['折抵合計', a.disc]);
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
   saveFile(`海龜燒POS-${S.month}.csv`, csv, 'text/csv');
 }
 function exportBackup() {
-  const data = {app: 'turtle-pos', version: 1, exportedAt: new Date().toISOString(), float: S.float, orders: S.all};
+  const data = {app: 'turtle-pos', version: 2, exportedAt: new Date().toISOString(), float: S.float, menu: MENU, orders: S.all};
   saveFile(`海龜燒POS-備份-${today()}.json`, JSON.stringify(data), 'application/json').then(ok => {
     if (ok) { save(KEY_BACKUP, today()); render(); }
   });
@@ -494,25 +517,29 @@ el('importFile').addEventListener('change', async e => {
   if (!confirm(`備份檔有 ${list.length} 筆訂單，其中 ${added} 筆是新的。\n要還原嗎？（相同的訂單會以備份檔為準）`)) return;
   const map = new Map(S.all.map(o => [o.id, o])); list.forEach(o => map.set(o.id, o));
   S.all = [...map.values()]; await DB.put(list);
-  alert(`已還原，新增 ${added} 筆訂單`); render();
+  let menuMsg = '';
+  if (data.menu && Array.isArray(data.menu.products) && confirm('備份檔裡也有菜單設定（商品、口味、價格）。\n要一起還原菜單嗎？目前的菜單會被取代。')) {
+    applyMenu(data.menu); saveMenu(); S.menuSel = null; S.menuRev++; menuMsg = '，菜單也已還原';
+  }
+  alert(`已還原，新增 ${added} 筆訂單${menuMsg}`); render();
 });
 
-const multiLines = m => P[m.pid].opts.filter(o => m.counts[o.id]).map(o => ({pid: m.pid, opt: o.id, qty: m.counts[o.id]}));
+const multiLines = m => P[m.pid].opts.filter(o => onSale(o) && m.counts[o.id]).map(o => ({pid: m.pid, opt: o.id, qty: m.counts[o.id]}));
 const cartSum = c => priceCart(c).reduce((s, l) => s + l.line, 0);
 function renderMulti(box, m) {
   const p = P[m.pid]; const ls = multiLines(m); const n = ls.reduce((s, l) => s + l.qty, 0);
   const add = cartSum([...S.cart, ...ls]) - cartSum(S.cart);
   const free = n * p.price - add;
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet flavor-sheet" data-action="stop">
-    <div class="fs-head"><div style="flex:1"><div class="fs-title">${p.name}</div><div class="fs-sub">${p.note}</div></div>
+    <div class="fs-head"><div style="flex:1"><div class="fs-title">${esc(pName(p))}</div><div class="fs-sub">${esc(p.note || (p.bulk ? `每件 ${$(p.price)}，${bulkText(p.bulk)}，口味可混搭` : `每件 ${$(p.price)}，可以一次混搭不同口味`))}</div></div>
       <button class="close" data-action="mClose">×</button></div>
-    <div class="flavors">${p.opts.map(o => { const c = m.counts[o.id] || 0; return `<div class="opt-wrap">
+    <div class="flavors">${p.opts.filter(onSale).map(o => { const c = m.counts[o.id] || 0; return `<div class="opt-wrap">
       <button class="flv${c ? ' picked' : ''}" data-action="mOpt" data-id="${o.id}">
-        <div class="fbody"><span class="fname">${o.name}</span><span class="fplus muted">${c ? '再點一下 +1' : '點一下 +1'}</span></div>
+        <div class="fbody"><span class="fname">${esc(o.name)}</span><span class="fplus muted">${c ? '再點一下 +1' : '點一下 +1'}</span></div>
         ${c ? `<span class="cnt">${c}</span>` : ''}</button>
       ${c ? `<button class="opt-dec" data-action="mOptDec" data-id="${o.id}">−</button>` : ''}</div>`; }).join('')}</div>
     <div class="fs-foot">
-      <span class="unit">共 <b class="big-n">${n}</b> 支${free > 0 ? `<span class="free-tag">買十送一 −${$(free)}</span>` : ''}</span>
+      <span class="unit">共 <b class="big-n">${n}</b> 件${free > 0 ? `<span class="free-tag">${bulkText(p.bulk)} −${$(free)}</span>` : ''}</span>
       ${n ? '<button class="link-btn" data-action="mOptClear">清除</button>' : ''}
       <button class="add-btn${n ? '' : ' dim'}" data-action="mAddMulti"><span>${n ? '加入訂單' : '請選擇口味'}</span><span class="num">${$(add)}</span></button>
     </div></div></div>`;
@@ -523,18 +550,18 @@ function renderModal() {
   if (!m) { box.innerHTML = ''; return; }
   if (m.kind === 'multi') { renderMulti(box, m); return; }
   const p = P[m.pid]; const up = unitPrice(m.pid, m.picks); const full = m.picks.length === 2;
-  const sub = m.pid === 'home5' ? '2隻海龜選兩種口味，另附小琉球字型原味雞蛋糕 ×3' : '2隻海龜選兩種口味，可選同口味';
+  const sub = p.note || '2隻海龜選兩種口味，可選同口味';
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet flavor-sheet" data-action="stop">
-    <div class="fs-head"><div style="flex:1"><div class="fs-title">${p.name}</div><div class="fs-sub">${sub}</div></div>
+    <div class="fs-head"><div style="flex:1"><div class="fs-title">${esc(pName(p))}</div><div class="fs-sub">${esc(sub)}</div></div>
       <button class="close" data-action="mClose">×</button></div>
     <div class="slots">${[0, 1].map(i => { const f = FL[m.picks[i]]; return `
       <button class="slot${f ? ' filled' : ''}" data-action="mSlot" data-i="${i}">
         <div style="flex:1;display:flex;flex-direction:column"><span class="sl">海龜 ${i + 1}</span>
-        <span class="sn">${f ? f.name : '尚未選擇'} <span class="sp">${f && f.plus ? '+$10' : ''}</span></span></div>
+        <span class="sn">${f ? esc(f.name) : '尚未選擇'} <span class="sp">${f && f.plus ? '+' + $(f.plus) : ''}</span></span></div>
         ${f ? '<span class="hint">點一下移除</span>' : ''}</button>`; }).join('')}</div>
-    <div class="flavors">${FLAVORS.map(f => { const c = m.picks.filter(x => x === f.id).length; return `
+    <div class="flavors">${FLAVORS.filter(f => onSale(f) || m.picks.includes(f.id)).map(f => { const c = m.picks.filter(x => x === f.id).length; return `
       <button class="flv${c ? ' picked' : ''}${full && !c ? ' faded' : ''}" data-action="mFlavor" data-id="${f.id}">
-        <div class="fbody"><span class="fname">${f.name}</span>${f.plus ? '<span class="fplus">+$10</span>' : ''}</div>
+        <div class="fbody"><span class="fname">${esc(f.name)}</span>${f.plus ? `<span class="fplus">+${$(f.plus)}</span>` : ''}</div>
         ${f.hot ? '<span class="tag">人氣</span>' : ''}${f.limited ? '<span class="tag lim">限量</span>' : ''}
         ${c ? `<span class="cnt">×${c}</span>` : ''}</button>`; }).join('')}</div>
     <div class="fs-foot">
@@ -560,14 +587,18 @@ function renderCheckout(total) {
     right = `<div class="co-hint">用鍵盤輸入末五碼</div>${keys}`;
   } else {
     const t = parseInt(c.tendered || '0', 10); const change = t - total;
-    const qs = [{label: '剛好', v: total}]; [100, 500, 1000].forEach(v => { if (v >= total) qs.push({label: $(v), v}); });
-    if (total > 1000) qs.push({label: $(Math.ceil(total / 100) * 100), v: Math.ceil(total / 100) * 100});
+    const qs = []; const addQ = v => { if (v > total && !qs.includes(v)) qs.push(v); };
+    [50, 100].forEach(u => addQ(Math.ceil(total / u) * u)); [500, 1000].forEach(addQ); addQ(Math.ceil(total / 1000) * 1000); addQ(Math.ceil(total / 1000) * 1000 + 1000);
+    qs.sort((x, y) => x - y).splice(4);
     const changeText = c.tendered ? (change >= 0 ? $(change) : '還差 ' + $(-change)) : '—';
     left = `<div class="co-box due"><span class="k">應收</span><span class="v">${$(total)}</span></div>
       <div class="co-box"><span class="k">收款</span><span class="v">${c.tendered ? $(t) : '$0'}</span></div>
       <div class="co-box chg"><span class="k">找零</span><span class="v${change >= 0 && c.tendered ? ' ok' : ''}">${changeText}</span></div>
       <button class="primary-btn${t >= total ? '' : ' dim'}" data-action="coPay">完成收款</button>`;
-    right = `<div class="quick">${qs.map(q => `<button class="${t === q.v && c.tendered ? 'on' : ''}" data-action="quick" data-v="${q.v}">${q.label}</button>`).join('')}</div>${keys}`;
+    right = `<button class="exact-btn" data-action="coExact"><span>收剛好 ${$(total)}</span><small>直接完成，不用找零</small></button>
+      <div class="co-hint">客人給整數鈔票：</div>
+      <div class="quick">${qs.map(v => `<button class="${t === v ? 'on' : ''}" data-action="quick" data-v="${v}">${$(v)}</button>`).join('')}</div>
+      <details class="keypad-more"${c.tendered && !qs.includes(t) ? ' open' : ''}><summary>其他金額（數字鍵）</summary>${keys}</details>`;
   }
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet co-sheet">
     <div class="co-left">
@@ -579,8 +610,8 @@ function renderCheckout(total) {
 
 function itemDetail(l) {
   const p = P[l.pid];
-  if (l.flavors) return l.flavors.map(f => FL[f].name + (FL[f].plus ? '(+10)' : '')).join(' ＋ ') + (l.pid === 'home5' ? ' ＋ 小琉球×3' : '');
-  if (l.opt) return optName(l.pid, l.opt) + (l.free ? `（含買十送一 ${l.free} 支）` : '');
+  if (l.flavors) return esc(l.flavors.map(f => flName(f) + (FL[f] && FL[f].plus ? `(+${FL[f].plus})` : '')).join(' ＋ ') + (p.extra ? ' ＋ ' + p.extra : ''));
+  if (l.opt) return esc(optName(l.pid, l.opt)) + (l.free ? `（含${p.bulk ? bulkText(p.bulk) : '贈送'} ${l.free} 件）` : '');
   if (p.deal && l.cheap != null) return l.cheap === l.qty ? '加購價' : l.cheap ? `${l.cheap} 杯加購價` : '原價';
   return '';
 }
@@ -592,7 +623,7 @@ function renderOrderModal() {
     <div class="co-head"><span class="co-title"><span class="num accent">${pad3(o.no)}</span> 訂單</span><button class="close" data-action="orderClose">×</button></div>
     <div class="note">${isToday ? '今天' : dateLabel(o.date)} ${o.time}${o.customer ? ' · ' + esc(o.customer) : ''}${isDemo(o) ? ' · 示範資料' : ''}</div>
     <div class="od-items">${o.items.map(l => { const d = itemDetail(l); return `<div class="od-line">
-      <div class="info"><span class="lname">${P[l.pid].name} <span class="od-q">×${l.qty}</span></span>${d ? `<span class="detail">${d}</span>` : ''}</div>
+      <div class="info"><span class="lname">${esc(P[l.pid] ? P[l.pid].name : l.pid)} <span class="od-q">×${l.qty}</span></span>${d ? `<span class="detail">${d}</span>` : ''}</div>
       <span class="lprice">${$(l.line)}</span></div>`; }).join('')}</div>
     <div class="od-sum">
       <div class="kv"><span>小計</span><span>${$(o.subtotal)}</span></div>
@@ -622,7 +653,9 @@ function render() {
   el('orderScreen').hidden = S.screen !== 'order';
   el('statsScreen').hidden = S.screen !== 'stats';
   el('monthScreen').hidden = S.screen !== 'month';
-  if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats(); else renderMonth();
+  el('menuScreen').hidden = S.screen !== 'menu';
+  if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats();
+  else if (S.screen === 'month') renderMonth(); else renderMenu();
   renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderToast();
 }
 
@@ -632,6 +665,7 @@ setInterval(() => {
   else renderHeader();
 }, 60 * 1000);
 
-init();
+// 等 menu-editor.js 也載入後再啟動
+document.addEventListener('DOMContentLoaded', init);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
