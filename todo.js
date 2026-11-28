@@ -31,9 +31,12 @@ function lastSlipHtml() {
   return `<div class="last-slip">
     <div class="ls-head"><span class="ls-tag">剛結帳</span><span class="ls-no num">${pad3(o.no)}</span><span class="ls-meta">${meta}</span></div>
     <div class="ls-items">${slipItems(o.items)}</div>
-    <div class="note">點左邊商品就會開始下一單</div>
+    <button class="primary-btn next-btn" data-action="nextOrder">下一單</button>
+    <div class="note">直接點左邊商品也會開始下一單</div>
   </div>`;
 }
+
+actions.nextOrder = () => setLast(null);
 
 // ───── 關帳 ─────
 const KEY_CLOSE = 'tpos_closings';

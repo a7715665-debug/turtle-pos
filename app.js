@@ -330,8 +330,11 @@ function renderOrder(priced, sub, total) {
   el('clearBtn').hidden = !S.cart.length;
   setInput('customer', S.customer);
 
+  // 剛結帳：整個右半邊只顯示那一單，按「下一單」或點商品才回到點單畫面
+  const slip = !priced.length && lastSlipHtml();
+  document.querySelector('.cart').classList.toggle('slip-mode', !!slip);
   el('lines').innerHTML = !priced.length
-    ? lastSlipHtml() || `<div class="empty"><b>還沒有餐點</b><span>點左邊的商品加入訂單</span></div>`
+    ? slip || `<div class="empty"><b>還沒有餐點</b><span>點左邊的商品加入訂單</span></div>`
     : priced.map(l => {
       const p = P[l.pid];
       const detail = l.flavors
