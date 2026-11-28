@@ -336,3 +336,41 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .co-head .close{margin-left:auto}
 .co-head .seg{margin:0 0 0 8px}
 .pill-input::placeholder{color:var(--n400)}
+
+/* 電話訂單 */
+.pending-btn{border:0;border-radius:999px;padding:7px 12px;background:#d6e9ee;color:#1f4f5c;font-weight:700;font-size:14px}
+.pending-btn b{display:inline-block;min-width:20px;margin-left:2px}
+.pending-btn.alert{background:#b3412e;color:#fff;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.75}}
+.pending-info{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:16px;background:#d6e9ee;color:#1f4f5c;font-size:13.5px}
+.pending-info .link-btn{color:#1f4f5c;padding:4px;flex:none}
+.phone-btn{height:42px;border-radius:999px;border:1px dashed var(--n400);background:transparent;color:var(--n800);font-weight:600;font-size:14px}
+.phone-btn:active{background:var(--n200)}
+.phone-btn.dim{opacity:.45}
+.pre-sheet{width:520px;display:flex;flex-direction:column;gap:14px}
+.pre-time{width:130px;height:38px;padding:0 12px;font-size:16px}
+.pre-sum{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;color:var(--n700)}
+.pre-sum .num{font-size:30px}
+.pend-sheet{width:760px;display:flex;flex-direction:column;gap:12px}
+.pend-list{max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px}
+.pend-row{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:12px 14px;border-radius:20px;background:var(--n100)}
+.pend-row.cur{outline:2px solid #1f4f5c}
+.pend-main{min-width:0;display:flex;flex-direction:column;gap:4px}
+.pend-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:16px}
+.pend-code{font-family:var(--num);color:#1f4f5c}
+.pend-when{font-size:13.5px;color:var(--n700)}
+.pend-when.soon{color:#b2622d;font-weight:700}
+.pend-when.late{color:#b3412e;font-weight:700}
+.pend-items{font-size:13px;color:var(--n700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pend-total{font-family:var(--num);font-size:24px;color:var(--a700)}
+.pend-btns{grid-column:1 / 3;display:flex;gap:8px;justify-content:flex-end}
+.pend-pay{border:0;border-radius:999px;padding:8px 26px;background:var(--accent);color:var(--bg);font-weight:700;font-size:15px}
+.pend-note{font-size:13.5px;color:#1f4f5c;background:#d6e9ee;border-radius:14px;padding:8px 12px;margin-bottom:6px}
+.pend-note .link-btn{color:#1f4f5c;padding:0 4px}
+.pay-tag.phone{background:var(--a200);color:var(--a800)}
+
+/* 備份提醒 */
+.backup-banner{flex:none;display:flex;align-items:center;gap:12px;margin:0 24px 10px;padding:10px 16px;border-radius:18px;background:#fff1c9;color:#5a4300;font-size:14.5px;box-shadow:var(--shadow-md)}
+.bb-text{flex:1}
+.bb-btn{border:0;border-radius:999px;padding:9px 20px;background:#5a4300;color:#fff1c9;font-weight:700;font-size:15px}
+.bb-later{color:#5a4300}

@@ -142,7 +142,7 @@ const S = {
 };
 const dayOrders = (d = S.day) => S.all.filter(o => o.date === d).sort((a, b) => a.no - b.no);
 const nextNo = () => Math.max(0, ...dayOrders().map(o => o.no)) + 1;
-function persistCart() { save(KEY_CART, {cart: S.cart, customer: S.customer, discount: S.discount}); }
+function persistCart() { save(KEY_CART, {cart: S.cart, customer: S.customer, discount: S.discount, pendingId: S.pendingId || null}); }
 
 async function init() {
   try { await DB.open(); S.all = (await DB.all()) || []; }
@@ -183,7 +183,10 @@ const actions = {
   editLine: d => { const l = S.cart.find(c => String(c.key) === d.key); if (l && l.flavors) openProduct(l.pid, l); },
   inc: d => { const l = S.cart.find(c => String(c.key) === d.key); if (l) l.qty++; },
   dec: d => { const l = S.cart.find(c => String(c.key) === d.key); if (!l) return; if (l.qty > 1) l.qty--; else S.cart = S.cart.filter(c => c !== l); },
-  clearCart: () => { S.cart = []; S.discount = 0; S.customer = ''; },
+  clearCart: () => {
+    if (S.pendingId && !confirm('這是電話訂單。清空會把它從購物車拿掉，但「電話待取」裡的那張單還在。\n要清空嗎？')) return;
+    S.cart = []; S.discount = 0; S.customer = ''; S.pendingId = null;
+  },
   toggleDisc: () => { S.discOpen = !S.discOpen; },
   disc: d => { const v = +d.v; S.discount = S.discount === v ? 0 : v; },
   openCheckout: d => { if (S.cart.length) S.checkout = {tendered: '', method: d.m === 'transfer' ? 'transfer' : 'cash', ref: ''}; },
@@ -228,10 +231,13 @@ const actions = {
     const c = S.checkout; const isT = c.method === 'transfer';
     const t = isT ? total : parseInt(c.tendered || '0', 10); if (t < total) return;
     const now = new Date(); const change = t - total;
+    const pend = S.pendingId ? pendingById(S.pendingId) : null;
     const order = withDate({no: nextNo(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
       customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime(),
-      pay: isT ? 'transfer' : 'cash', ...(isT && c.ref ? {ref: c.ref} : {})}, S.day);
+      pay: isT ? 'transfer' : 'cash', ...(isT && c.ref ? {ref: c.ref} : {}),
+      ...(pend ? {phone: true, pcode: pend.code, pickup: pickupLabel(pend)} : {})}, S.day);
     S.all.push(order); DB.put([order]);
+    if (pend) removePending(pend.id); S.pendingId = null;
     S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
     S.toast = {kind: 'done', no: order.no, change: $(change), name: order.customer, transfer: isT};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3200);
@@ -382,7 +388,7 @@ function productHtml(a) {
     .map(p => `<div class="prow"><span class="pn">${p.name}</span><span class="pq">×${p.n}</span><span class="pr">${$(p.rev)}</span></div>`).join('');
 }
 const orderRow = x => `<div class="rrow tap" data-action="orderOpen" data-id="${esc(x.id)}">
-    <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${x.pay === 'transfer' ? '<span class="pay-tag">匯款</span>' : ''}${$(x.total)}</span>
+    <span class="rno">${pad3(x.no)}</span><span class="rt">${x.time} · ${esc(x.customer || '—')}</span><span class="rtot">${x.phone ? '<span class="pay-tag phone">電話</span>' : ''}${x.pay === 'transfer' ? '<span class="pay-tag">匯款</span>' : ''}${$(x.total)}</span>
     <span></span><span class="rsum">${x.items.map(l => esc(P[l.pid] ? P[l.pid].name : l.pid) + (l.qty > 1 ? '×' + l.qty : '')).join('、')}${x.discount ? `（折抵 ${$(x.discount)}）` : ''}</span></div>`;
 
 function renderStats() {
@@ -413,6 +419,9 @@ function renderStats() {
   d.textContent = diff === null ? '輸入實點金額' : diff === 0 ? '帳目相符' : (diff > 0 ? '多 ' : '短少 ') + $(Math.abs(diff));
 
   el('recentTitle').textContent = `今日訂單（${o.length}）`;
+  const pn = S.pending.length;
+  el('pendNote').hidden = !pn;
+  el('pendNote').innerHTML = pn ? `另有 <b>${pn}</b> 筆電話訂單待取（${$(S.pending.reduce((s, p) => s + pendTotal(p), 0))}），還沒算進營業額 <button class="link-btn" data-action="pendOpen">查看</button>` : '';
   el('recent').innerHTML = o.length ? o.slice().reverse().map(orderRow).join('') : '<div class="note">今天還沒有訂單</div>';
   const demo = demoOrders().length;
   el('clearDemoBtn').hidden = !demo; el('clearDemoBtn').textContent = `清除示範資料（${demo} 筆）`;
@@ -503,9 +512,10 @@ function exportCsv() {
   saveFile(`海龜燒POS-${S.month}.csv`, csv, 'text/csv');
 }
 function exportBackup() {
-  const data = {app: 'turtle-pos', version: 2, exportedAt: new Date().toISOString(), float: S.float, menu: MENU, orders: S.all};
+  const now = Date.now();
+  const data = {app: 'turtle-pos', version: 3, exportedAt: new Date(now).toISOString(), float: S.float, menu: MENU, pending: S.pending, orders: S.all};
   saveFile(`海龜燒POS-備份-${today()}.json`, JSON.stringify(data), 'application/json').then(ok => {
-    if (ok) { save(KEY_BACKUP, today()); render(); }
+    if (ok) { save(KEY_BACKUP, today()); save(KEY_BACKUP_TS, now); save(KEY_SNOOZE, 0); render(); }
   });
 }
 el('importFile').addEventListener('change', async e => {
@@ -520,6 +530,10 @@ el('importFile').addEventListener('change', async e => {
   let menuMsg = '';
   if (data.menu && Array.isArray(data.menu.products) && confirm('備份檔裡也有菜單設定（商品、口味、價格）。\n要一起還原菜單嗎？目前的菜單會被取代。')) {
     applyMenu(data.menu); saveMenu(); S.menuSel = null; S.menuRev++; menuMsg = '，菜單也已還原';
+  }
+  if (Array.isArray(data.pending)) {
+    const have = new Set(S.pending.map(p => p.id)); const add = data.pending.filter(p => p && p.id && Array.isArray(p.cart) && !have.has(p.id));
+    if (add.length) { S.pending.push(...add); savePending(); menuMsg += `，電話待取 ${add.length} 筆`; }
   }
   alert(`已還原，新增 ${added} 筆訂單${menuMsg}`); render();
 });
@@ -621,7 +635,7 @@ function renderOrderModal() {
   const isToday = o.date === S.day;
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet order-sheet">
     <div class="co-head"><span class="co-title"><span class="num accent">${pad3(o.no)}</span> 訂單</span><button class="close" data-action="orderClose">×</button></div>
-    <div class="note">${isToday ? '今天' : dateLabel(o.date)} ${o.time}${o.customer ? ' · ' + esc(o.customer) : ''}${isDemo(o) ? ' · 示範資料' : ''}</div>
+    <div class="note">${isToday ? '今天' : dateLabel(o.date)} ${o.time}${o.customer ? ' · ' + esc(o.customer) : ''}${isDemo(o) ? ' · 示範資料' : ''}${o.phone ? ` · 電話訂單 ${esc(o.pcode || '')}（約 ${esc(o.pickup || '')} 取）` : ''}</div>
     <div class="od-items">${o.items.map(l => { const d = itemDetail(l); return `<div class="od-line">
       <div class="info"><span class="lname">${esc(P[l.pid] ? P[l.pid].name : l.pid)} <span class="od-q">×${l.qty}</span></span>${d ? `<span class="detail">${d}</span>` : ''}</div>
       <span class="lprice">${$(l.line)}</span></div>`; }).join('')}</div>
@@ -642,7 +656,9 @@ function renderToast() {
   if (t && box.dataset.key === key) return;
   box.dataset.key = key;
   if (!t) { box.innerHTML = ''; return; }
-  box.innerHTML = t.kind === 'del'
+  box.innerHTML = t.kind === 'pend'
+    ? `<div class="toast"><span class="tno">${esc(t.code)}</span><span>${esc(t.name)} 的電話訂單已存</span><span>${esc(t.when)} 取貨</span></div>`
+    : t.kind === 'del'
     ? `<div class="toast"><span>已刪除 <b>${pad3(t.no)}</b>（${$(t.order.total)}）</span><button class="undo-btn" data-action="undoDelete">復原</button></div>`
     : `<div class="toast"><span class="tno">${pad3(t.no)}</span><span>${esc(t.name)} 已完成</span>${t.transfer ? '<span>匯款收款</span>' : `<span>找零 <b>${t.change}</b></span>`}</div>`;
 }
@@ -656,7 +672,10 @@ function render() {
   el('menuScreen').hidden = S.screen !== 'menu';
   if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats();
   else if (S.screen === 'month') renderMonth(); else renderMenu();
-  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderToast();
+  if (S.screen === 'order') renderPendingUI();
+  if (S.screen === 'month') renderRemindSetting();
+  renderBackupBanner();
+  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderToast();
 }
 
 // 跨日自動換新的一天（App 長時間開著時）

@@ -23,14 +23,16 @@
     <div class="brand"><span class="brand-name">看海過日子</span><span id="clock" class="clock"></span></div>
     <div id="tabs" class="tabs"></div>
   </header>
+  <div id="backupBanner" class="backup-banner" hidden></div>
 
   <!-- 點單 -->
   <div id="orderScreen" class="order-screen">
     <main id="products" class="products"></main>
     <aside class="cart">
       <div class="cart-head">
-        <div class="row"><span class="cart-title">訂單 <span id="orderNo" class="num accent"></span></span><button id="clearBtn" class="link-btn" data-action="clearCart" hidden>清空</button></div>
+        <div class="row"><span class="cart-title">訂單 <span id="orderNo" class="num accent"></span></span><button id="pendingBtn" class="pending-btn" data-action="pendOpen" hidden></button><button id="clearBtn" class="link-btn" data-action="clearCart" hidden>清空</button></div>
         <input id="customer" class="pill-input" placeholder="顧客暱稱或號碼牌" autocomplete="off">
+        <div id="pendingInfo" class="pending-info" hidden></div>
       </div>
       <div id="lines" class="lines"></div>
       <div class="cart-foot">
@@ -45,6 +47,7 @@
           <button id="payBtn" class="primary-btn" data-action="openCheckout" data-m="cash">現金結帳</button>
           <button id="transferBtn" class="secondary-btn" data-action="openCheckout" data-m="transfer">匯款</button>
         </div>
+        <button id="phoneBtn" class="phone-btn" data-action="preOpen">電話訂單：先存單，取貨時再結帳</button>
       </div>
     </aside>
   </div>
@@ -77,6 +80,7 @@
       <div class="card">
         <div id="recentTitle" class="card-title">今日訂單</div>
         <div class="note" style="margin:-6px 0 6px">點一筆訂單可以看明細或刪除</div>
+        <div id="pendNote" class="pend-note" hidden></div>
         <div id="recent" class="recent-list"></div>
         <div class="reset-row">
           <button id="clearDemoBtn" class="link-btn reset" data-action="clearDemo" hidden></button>
@@ -120,6 +124,7 @@
         <input id="importFile" type="file" accept=".json,application/json" hidden>
         <button id="mClearDemoBtn" class="ghost-btn subtle" data-action="clearDemo" hidden></button>
         <div id="backupInfo" class="note"></div>
+        <div class="mf-field"><span class="mf-label">每天提醒備份的時間（App 開著時會在上方提醒）</span><div id="remindSetting" class="mf-chips"></div></div>
       </div>
     </div>
   </div>
@@ -137,10 +142,13 @@
   <div id="modal"></div>
   <div id="dayModal"></div>
   <div id="orderModal"></div>
+  <div id="pendModal"></div>
+  <div id="preModal"></div>
   <div id="checkout"></div>
   <div id="toast"></div>
 </div>
 <script src="app.js"></script>
 <script src="menu-editor.js"></script>
+<script src="pending.js"></script>
 </body>
 </html>
