@@ -137,7 +137,7 @@ const S = {
   screen: 'order', day: today(), month: today().slice(0, 7),
   cart: savedCart?.cart || [], customer: savedCart?.customer || '', discount: savedCart?.discount || 0,
   discOpen: false, modal: null, checkout: null, toast: null, dayView: null,
-  all: [], float: 2000, counted: '', ready: false,
+  all: [], float: 3000, counted: '', ready: false,
   menuTab: 'products', menuSel: null, menuRev: 0,
 };
 const dayOrders = (d = S.day) => S.all.filter(o => o.date === d).sort((a, b) => a.no - b.no);
@@ -155,7 +155,7 @@ async function init() {
     if (mig.length) { S.all.push(...mig); await DB.put(mig); }
     if (DB.db) localStorage.removeItem(KEY_DAY);
   }
-  S.float = load(KEY_FLOAT) ?? 2000;
+  S.float = load(KEY_FLOAT) ?? 3000;
   const cnt = load(KEY_COUNTED); if (cnt && cnt.date === S.day) S.counted = cnt.v || '';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.ready = true; render();
@@ -428,8 +428,8 @@ function renderStats() {
   el('cashIn').textContent = $(a.cash);
   el('transferIn').textContent = a.nT ? `${$(a.transfer)}（${a.nT} 筆）` : '$0';
   el('sDisc').textContent = $(a.disc);
-  el('cashExpect').textContent = $(expect);
   const counted = parseInt(S.counted, 10); const diff = isNaN(counted) ? null : counted - expect;
+  el('cashNet').textContent = isNaN(counted) ? '—' : $(counted - S.float);
   const d = el('diff');
   d.className = 'diff ' + (diff === null ? 'none' : diff === 0 ? 'ok' : 'bad');
   d.textContent = diff === null ? '輸入實點金額' : diff === 0 ? '帳目相符' : (diff > 0 ? '多 ' : '短少 ') + $(Math.abs(diff));
@@ -460,14 +460,15 @@ function dayCash(date) {
   const raw = c && c.counted != null ? c.counted : isToday && S.counted !== '' ? parseInt(S.counted, 10) : null;
   const float = c ? c.float : S.float;
   const expect = float + agg(dayOrders(date)).cash;
-  return {counted: raw, expect, float, closed: !!c, diff: raw === null || isNaN(raw) ? null : raw - expect};
+  const ok = raw !== null && !isNaN(raw);
+  return {counted: ok ? raw : null, net: ok ? raw - float : null, cash: expect - float, expect, float, closed: !!c, diff: ok ? raw - expect : null};
 }
 const diffShort = d => d === 0 ? '相符' : (d > 0 ? '多 ' : '短少 ') + $(Math.abs(d));
 const cashTag = c => c.diff === null ? `<span class="ctag none">${c.closed ? '沒點現金' : '未關帳'}</span>`
   : `<span class="ctag ${c.diff === 0 ? 'ok' : 'bad'}">${diffShort(c.diff)}</span>`;
 function dayCashHtml(date) {
   const c = dayCash(date);
-  return `<div class="day-cash">現金對帳：錢櫃應有 <b>${$(c.expect)}</b>（零用金 ${$(c.float)}）・實點 <b>${c.counted === null ? '—' : $(c.counted)}</b> ${cashTag(c)}</div>`;
+  return `<div class="day-cash">現金收入 <b>${$(c.cash)}</b>・實收現金（扣零用金 ${$(c.float)}）<b>${c.net === null ? '—' : $(c.net)}</b> ${cashTag(c)}</div>`;
 }
 function renderMonth() {
   const ym = S.month; const [y, m] = ym.split('-').map(Number);
@@ -539,10 +540,15 @@ function exportCsv() {
   const rows = o.map(x => [x.date, x.time, pad3(x.no), x.customer, x.items.map(l => lineLabel(l) + '×' + l.qty + (l.free ? `(送${l.free})` : '')).join('；'),
     x.items.reduce((s, l) => s + l.qty, 0), x.subtotal, x.discount, x.total, x.pay === 'transfer' ? '匯款' : '現金', x.paid, x.change, x.ref || '']);
   const a = agg(o);
+  const dates = [...new Set(o.map(x => x.date))].sort();
+  rows.push([], ['每日', '單數', '營收', '現金收入', '匯款收入', '實收現金（扣零用金）', '現金差額（負數＝短少）', '零用金', '狀態'],
+    ...dates.map(d => { const da = agg(o.filter(x => x.date === d)); const c = dayCash(d);
+      return [d, da.n, da.rev, da.cash, da.transfer, c.net ?? '', c.diff ?? '', c.float, c.counted !== null ? (c.closed ? '已關帳' : '今天未關帳') : c.closed ? '沒點現金' : '未關帳']; }));
+  const cd = dates.map(dayCash).filter(c => c.diff !== null);
   rows.push([], ['商品', '數量', '營收'], ...PRODUCTS.filter(p => live(p) || a.pc[p.id]).map(p => [p.name, a.pc[p.id] || 0, a.prev[p.id] || 0]));
   rows.push([], ['海龜燒口味', '隻數'], ...FLAVORS.filter(f => live(f) || a.fc[f.id]).map(f => [f.name, a.fc[f.id] || 0]));
   optProducts(a).forEach(p => rows.push([], [p.name + '口味', '件數'], ...p.opts.filter(o => live(o) || (a.oc[p.id] || {})[o.id]).map(o => [o.name, (a.oc[p.id] || {})[o.id] || 0])));
-  rows.push([], ['本月營收', a.rev], ['現金收入', a.cash], ['匯款收入', a.transfer], ['訂單數', a.n], ['匯款筆數', a.nT], ['折抵合計', a.disc]);
+  rows.push([], ['本月營收', a.rev], ['現金收入', a.cash], ['實收現金合計（有點現金的日子）', cd.reduce((s, c) => s + c.net, 0)], ['現金差額合計', cd.length ? cd.reduce((s, c) => s + c.diff, 0) : ''], ['匯款收入', a.transfer], ['訂單數', a.n], ['匯款筆數', a.nT], ['折抵合計', a.disc]);
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
   saveFile(`海龜燒POS-${S.month}.csv`, csv, 'text/csv');
 }

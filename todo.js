@@ -81,8 +81,8 @@ function renderCloseModal() {
       <div class="kv"><span>訂單數</span><span>${s.n} 筆</span></div>
       <div class="kv"><span>現金收入</span><span>${$(s.cash)}</span></div>
       <div class="kv"><span>匯款收入</span><span>${$(s.transfer)}${s.nT ? `（${s.nT} 筆）` : ''}</span></div>
-      <div class="kv"><span>錢櫃應有（含零用金 ${$(s.float)}）</span><span>${$(s.expect)}</span></div>
-      <div class="kv strong"><span>實點現金</span><span>${s.counted === null ? '—' : $(s.counted)}</span></div>
+      <div class="kv"><span>實點現金（錢櫃全部）</span><span>${s.counted === null ? '—' : $(s.counted)}</span></div>
+      <div class="kv strong"><span>扣掉零用金 ${$(s.float)}＝實收現金</span><span>${s.counted === null ? '—' : $(s.counted - s.float)}</span></div>
       <div class="kv"><span>差額</span><span class="${s.diff === null ? '' : s.diff === 0 ? 'ok-text' : 'bad-text'}">${fmtDiff(s.diff)}</span></div>
     </div>
     ${s.counted === null ? '<div class="note warn">還沒輸入「實點現金」，建議先點完錢櫃再關帳（也可以直接關）。</div>' : ''}
