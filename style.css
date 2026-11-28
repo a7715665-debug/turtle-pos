@@ -81,8 +81,9 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .primary-btn{height:60px;border:0;border-radius:999px;background:var(--accent);color:var(--bg);font-family:var(--kai);font-weight:700;font-size:22px}
 .primary-btn:active{background:var(--a700)}
 .primary-btn.dim{opacity:.4}
-.pay-row{display:flex;gap:8px}
-.pay-row .primary-btn{flex:1}
+.pay-row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.pay-row .pay-main{min-width:0;height:76px;border-radius:24px;font-size:28px}
+.pay-row .phone-btn{min-width:0}
 .secondary-btn{height:60px;min-width:104px;border-radius:999px;border:2px solid var(--accent);background:transparent;color:var(--a700);font-family:var(--kai);font-weight:700;font-size:20px}
 .secondary-btn:active{background:var(--a200)}
 .secondary-btn.dim{opacity:.4}
@@ -338,8 +339,10 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 @keyframes pulse{50%{opacity:.75}}
 .pending-info{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:16px;background:#d6e9ee;color:#1f4f5c;font-size:13.5px}
 .pending-info .link-btn{color:#1f4f5c;padding:4px;flex:none}
-.phone-btn{height:42px;border-radius:999px;border:1px dashed var(--n400);background:transparent;color:var(--n800);font-weight:600;font-size:14px}
-.phone-btn:active{background:var(--n200)}
+.phone-btn{height:76px;border-radius:24px;border:2px solid var(--accent);background:transparent;color:var(--a700);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 6px}
+.phone-btn span{font-family:var(--kai);font-weight:700;font-size:19px;white-space:nowrap}
+.phone-btn small{font-size:11.5px;color:var(--n700);white-space:nowrap}
+.phone-btn:active{background:var(--a200)}
 .phone-btn.dim{opacity:.45}
 .pre-sheet{width:520px;display:flex;flex-direction:column;gap:14px}
 .pre-time{width:130px;height:38px;padding:0 12px;font-size:16px}

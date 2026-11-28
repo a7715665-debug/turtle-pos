@@ -136,7 +136,7 @@ function renderPendingUI() {
   const p = S.pendingId && pendingById(S.pendingId); const info = el('pendingInfo');
   info.hidden = !p;
   if (p) info.innerHTML = `<span>正在處理電話訂單 <b>${esc(p.code)}</b> ${esc(p.name)} · ${pickupLabel(p)}</span><button class="link-btn" data-action="pendDetach">放回待取</button>`;
-  el('phoneBtn').textContent = p ? '更新電話訂單（改取貨時間）' : '電話訂單：先存單，取貨時再結帳';
+  el('phoneBtn').innerHTML = p ? '<span>更新電話單</span><small>改取貨時間</small>' : '<span>電話訂單</span><small>先存單・取貨再結</small>';
   el('phoneBtn').classList.toggle('dim', !S.cart.length);
 }
 

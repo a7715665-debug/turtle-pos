@@ -355,7 +355,6 @@ function renderOrder(priced, sub, total) {
   setInput('discInput', S.discount ? String(S.discount) : '');
   el('totalText').textContent = $(total);
   el('payBtn').classList.toggle('dim', !S.cart.length);
-  el('transferBtn').classList.toggle('dim', !S.cart.length);
 }
 
 // 統計彙總（今日、月份、單日共用）
