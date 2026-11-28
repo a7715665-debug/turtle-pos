@@ -30,7 +30,7 @@
     <main id="products" class="products"></main>
     <aside class="cart">
       <div class="cart-head">
-        <div class="row"><span class="cart-title">訂單 <span id="orderNo" class="num accent"></span></span><button id="pendingBtn" class="pending-btn" data-action="pendOpen" hidden></button><button id="clearBtn" class="link-btn" data-action="clearCart" hidden>清空</button></div>
+        <div class="row"><span class="cart-title">訂單 <span id="orderNo" class="num accent"></span></span><button id="todoBtn" class="todo-btn" data-action="todoOpen" hidden></button><button id="pendingBtn" class="pending-btn" data-action="pendOpen" hidden></button><button id="clearBtn" class="link-btn" data-action="clearCart" hidden>清空</button></div>
         <input id="customer" class="pill-input" placeholder="顧客暱稱或號碼牌" autocomplete="off">
         <div id="pendingInfo" class="pending-info" hidden></div>
       </div>
@@ -142,6 +142,7 @@
   <div id="dayModal"></div>
   <div id="orderModal"></div>
   <div id="pendModal"></div>
+  <div id="todoModal"></div>
   <div id="preModal"></div>
   <div id="checkout"></div>
   <div id="toast"></div>
@@ -149,5 +150,6 @@
 <script src="app.js"></script>
 <script src="menu-editor.js"></script>
 <script src="pending.js"></script>
+<script src="todo.js"></script>
 </body>
 </html>

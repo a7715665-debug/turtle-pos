@@ -170,6 +170,7 @@ function addLine(l) {
   const same = S.cart.find(c => c.pid === l.pid && String(c.flavors || '') === String(l.flavors || '') && (c.opt || '') === (l.opt || ''));
   if (same) same.qty += l.qty;
   else S.cart.push({...l, key: Date.now() + Math.random()});
+  if (S.lastId) setLast(null);
 }
 function openProduct(pid, line) {
   if (P[pid].opts && !line) { S.modal = {kind: 'multi', pid, counts: {}}; return; }
@@ -234,10 +235,10 @@ const actions = {
     const pend = S.pendingId ? pendingById(S.pendingId) : null;
     const order = withDate({no: nextNo(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
       customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime(),
-      pay: isT ? 'transfer' : 'cash', ...(isT && c.ref ? {ref: c.ref} : {}),
+      pay: isT ? 'transfer' : 'cash', ...(isT && c.ref ? {ref: c.ref} : {}), todo: true,
       ...(pend ? {phone: true, pcode: pend.code, pickup: pickupLabel(pend)} : {})}, S.day);
     S.all.push(order); DB.put([order]);
-    if (pend) removePending(pend.id); S.pendingId = null;
+    if (pend) removePending(pend.id); S.pendingId = null; setLast(order.id);
     S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
     S.toast = {kind: 'done', no: order.no, change: $(change), name: order.customer, transfer: isT};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3200);
@@ -330,7 +331,7 @@ function renderOrder(priced, sub, total) {
   setInput('customer', S.customer);
 
   el('lines').innerHTML = !priced.length
-    ? `<div class="empty"><b>還沒有餐點</b><span>點左邊的商品加入訂單</span></div>`
+    ? lastSlipHtml() || `<div class="empty"><b>還沒有餐點</b><span>點左邊的商品加入訂單</span></div>`
     : priced.map(l => {
       const p = P[l.pid];
       const detail = l.flavors
@@ -671,10 +672,10 @@ function render() {
   el('menuScreen').hidden = S.screen !== 'menu';
   if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats();
   else if (S.screen === 'month') renderMonth(); else renderMenu();
-  if (S.screen === 'order') renderPendingUI();
+  if (S.screen === 'order') { renderPendingUI(); renderTodoUI(); }
   if (S.screen === 'month') renderRemindSetting();
   renderBackupBanner();
-  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderToast();
+  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderTodoModal(); renderToast();
 }
 
 // 跨日自動換新的一天（App 長時間開著時）

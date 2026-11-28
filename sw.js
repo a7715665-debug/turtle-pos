@@ -1,6 +1,6 @@
 // 離線快取：App 本體先取網路、失敗再用快取；字型用快取優先
-const CACHE = 'tpos-v14';
-const CORE = ['./', 'index.html', 'style.css', 'app.js', 'menu-editor.js', 'pending.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'tpos-v15';
+const CORE = ['./', 'index.html', 'style.css', 'app.js', 'menu-editor.js', 'pending.js', 'todo.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
