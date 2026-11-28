@@ -142,7 +142,7 @@ const S = {
 };
 const dayOrders = (d = S.day) => S.all.filter(o => o.date === d).sort((a, b) => a.no - b.no);
 const nextNo = () => Math.max(0, ...dayOrders().map(o => o.no)) + 1;
-function persistCart() { save(KEY_CART, {cart: S.cart, customer: S.customer, discount: S.discount, pendingId: S.pendingId || null}); }
+function persistCart() { save(KEY_CART, {cart: S.cart, customer: S.customer, discount: S.discount, pendingId: S.pendingId || null, editId: S.editId || null}); }
 
 async function init() {
   try { await DB.open(); S.all = (await DB.all()) || []; }
@@ -185,6 +185,7 @@ const actions = {
   inc: d => { const l = S.cart.find(c => String(c.key) === d.key); if (l) l.qty++; },
   dec: d => { const l = S.cart.find(c => String(c.key) === d.key); if (!l) return; if (l.qty > 1) l.qty--; else S.cart = S.cart.filter(c => c !== l); },
   clearCart: () => {
+    if (S.editId) { actions.editCancel(); return; }
     if (S.pendingId && !confirm('這是電話訂單。清空會把它從購物車拿掉，但「電話待取」裡的那張單還在。\n要清空嗎？')) return;
     S.cart = []; S.discount = 0; S.customer = ''; S.pendingId = null;
   },
@@ -230,8 +231,18 @@ const actions = {
     const {priced, sub, total} = totals();
     const c = S.checkout; const isT = c.method === 'transfer';
     // 現金沒輸入金額 = 收剛好
-    const t = isT || !c.tendered ? total : parseInt(c.tendered, 10); if (t < total) return;
+    const t = isT || !c.tendered || S.editId ? total : parseInt(c.tendered, 10); if (t < total) return;
     const now = new Date(); const change = t - total;
+    if (S.editId) {
+      const r = saveEdit({priced, sub, total, isT, t, change, c});
+      S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
+      if (r) {
+        setLast(r.o.id);
+        S.toast = {kind: 'edit', no: r.o.no + '-' + r.o.editedAt, n: r.o.no, diff: r.diff, transfer: isT};
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 6000);
+      }
+      return;
+    }
     const pend = S.pendingId ? pendingById(S.pendingId) : null;
     const order = withDate({no: nextNo(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, hour: now.getHours(),
       customer: S.customer, items: priced, subtotal: sub, discount: S.discount, total, paid: t, change, ts: now.getTime(),
@@ -259,6 +270,7 @@ const actions = {
     const o = S.all.find(x => x.id === S.orderView); if (!o) { S.orderView = null; return; }
     if (!confirm(`確定刪除 ${pad3(o.no)}（${$(o.total)}）？\n刪除後統計和現金對帳都會扣掉這筆。`)) return;
     S.all = S.all.filter(x => x !== o); DB.del([o.id]); S.orderView = null;
+    if (S.editId === o.id) { S.editId = null; S.cart = []; S.customer = ''; S.discount = 0; }
     S.toast = {kind: 'del', no: o.no, order: o};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 8000);
   },
@@ -621,9 +633,18 @@ function renderCheckout(total) {
       <div class="quick">${qs.map(v => `<button class="${t === v ? 'on' : ''}" data-action="quick" data-v="${v}">${$(v)}</button>`).join('')}</div>
       ${keys}`;
   }
+  const eo = editOrder();
+  if (eo) {
+    const diff = total - eo.total;
+    left = `<div class="co-box due"><span class="k">修改後金額</span><span class="v">${$(total)}</span></div>
+      <div class="co-box chg"><span class="k">原本 ${$(eo.total)}（${eo.pay === 'transfer' ? '匯款' : '現金'}）</span><span class="v${diff ? '' : ' ok'}">${diff === 0 ? '金額沒變' : diff > 0 ? '要再收 ' + $(diff) : '要退 ' + $(-diff)}</span></div>
+      ${isT ? `<div class="co-box"><span class="k">匯款帳號末五碼（選填）</span><span class="v ref">${c.ref ? esc(c.ref) : '<span class="ph">—————</span>'}</span></div>` : ''}
+      <button class="primary-btn" data-action="coPay">儲存修改</button>`;
+    if (!isT) right = `<div class="co-hint">修改不會產生新單號，統計和現金對帳會自動改成新的金額。<br><br>差額請直接跟客人多收或退還。</div>`;
+  }
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet co-sheet">
     <div class="co-left">
-      <div class="co-head"><span class="co-title">結帳</span>${seg}<button class="close" data-action="coClose">×</button></div>
+      <div class="co-head"><span class="co-title">${eo ? '修改 ' + pad3(eo.no) : '結帳'}</span>${seg}<button class="close" data-action="coClose">×</button></div>
       ${left}
     </div>
     <div class="co-right">${right}</div></div></div>`;
@@ -642,7 +663,7 @@ function renderOrderModal() {
   const isToday = o.date === S.day;
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet order-sheet">
     <div class="co-head"><span class="co-title"><span class="num accent">${pad3(o.no)}</span> 訂單</span><button class="close" data-action="orderClose">×</button></div>
-    <div class="note">${isToday ? '今天' : dateLabel(o.date)} ${o.time}${o.customer ? ' · ' + esc(o.customer) : ''}${isDemo(o) ? ' · 示範資料' : ''}${o.phone ? ` · 電話訂單 ${esc(o.pcode || '')}（約 ${esc(o.pickup || '')} 取）` : ''}</div>
+    <div class="note">${isToday ? '今天' : dateLabel(o.date)} ${o.time}${o.customer ? ' · ' + esc(o.customer) : ''}${isDemo(o) ? ' · 示範資料' : ''}${o.phone ? ` · 電話訂單 ${esc(o.pcode || '')}（約 ${esc(o.pickup || '')} 取）` : ''}${o.editedAt ? ` · 修改過（原本 ${$(o.origTotal)}）` : ''}</div>
     <div class="od-items">${o.items.map(l => { const d = itemDetail(l); return `<div class="od-line">
       <div class="info"><span class="lname">${esc(P[l.pid] ? P[l.pid].name : l.pid)} <span class="od-q">×${l.qty}</span></span>${d ? `<span class="detail">${d}</span>` : ''}</div>
       <span class="lprice">${$(l.line)}</span></div>`; }).join('')}</div>
@@ -654,6 +675,7 @@ function renderOrderModal() {
         ? `<div class="kv"><span>收款方式</span><span>匯款${o.ref ? `（末五碼 ${esc(o.ref)}）` : ''}</span></div>`
         : `<div class="kv"><span>現金收款 / 找零</span><span>${$(o.paid)} / ${$(o.change)}</span></div>`}
     </div>
+    ${isToday ? '<button class="primary-btn edit-order-btn" data-action="orderEdit">修改這筆訂單</button>' : ''}
     <button class="danger-btn" data-action="orderDelete">刪除這筆訂單</button>
   </div></div>`;
 }
@@ -663,7 +685,9 @@ function renderToast() {
   if (t && box.dataset.key === key) return;
   box.dataset.key = key;
   if (!t) { box.innerHTML = ''; return; }
-  box.innerHTML = t.kind === 'pend'
+  box.innerHTML = t.kind === 'edit'
+    ? `<div class="toast"><span class="tno">${pad3(t.n)}</span><span>已修改</span><span>${t.diff === 0 ? '金額沒變' : t.diff > 0 ? `要再收 <b>${$(t.diff)}</b>` : `要退給客人 <b>${$(-t.diff)}</b>`}</span></div>`
+    : t.kind === 'pend'
     ? `<div class="toast"><span class="tno">${esc(t.code)}</span><span>${esc(t.name)} 的電話訂單已存</span><span>${esc(t.when)} 取貨</span></div>`
     : t.kind === 'del'
     ? `<div class="toast"><span>已刪除 <b>${pad3(t.no)}</b>（${$(t.order.total)}）</span><button class="undo-btn" data-action="undoDelete">復原</button></div>`
@@ -679,7 +703,7 @@ function render() {
   el('menuScreen').hidden = S.screen !== 'menu';
   if (S.screen === 'order') renderOrder(priced, sub, total); else if (S.screen === 'stats') renderStats();
   else if (S.screen === 'month') renderMonth(); else renderMenu();
-  if (S.screen === 'order') renderPendingUI();
+  if (S.screen === 'order') { renderPendingUI(); renderEditUI(); }
   if (S.screen === 'stats') renderCloseUI();
   renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderCloseModal(); renderToast();
 }

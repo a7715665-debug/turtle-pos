@@ -401,3 +401,12 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .cart.slip-mode .ls-items{flex:1}
 .next-btn{height:64px;border-radius:22px;font-size:24px}
 .last-slip > .note{text-align:center}
+
+/* 修改已結帳訂單 */
+.edit-info{background:var(--a200);color:var(--a800)}
+.edit-info .link-btn{color:var(--a800)}
+.pay-row.single{grid-template-columns:1fr}
+.edit-order-btn{height:52px;font-size:19px;margin-top:4px}
+.co-head .co-title{white-space:nowrap}
+.co-head .seg{flex:none}
+.co-head .seg button{white-space:nowrap}

@@ -30,7 +30,7 @@ function nextPendCode() {
 function removePending(id) { S.pending = S.pending.filter(p => p.id !== id); savePending(); }
 function loadPendingIntoCart(p) {
   S.cart = clone(p.cart).map(l => ({...l, key: Date.now() + Math.random()}));
-  S.customer = p.name || ''; S.discount = p.discount || 0; S.discOpen = false; S.pendingId = p.id;
+  S.customer = p.name || ''; S.discount = p.discount || 0; S.discOpen = false; S.pendingId = p.id; S.editId = null;
 }
 const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
