@@ -364,11 +364,6 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .pend-note .link-btn{color:#1f4f5c;padding:0 4px}
 .pay-tag.phone{background:var(--a200);color:var(--a800)}
 
-/* 備份提醒 */
-.backup-banner{flex:none;display:flex;align-items:center;gap:12px;margin:0 24px 10px;padding:10px 16px;border-radius:18px;background:#fff1c9;color:#5a4300;font-size:14.5px;box-shadow:var(--shadow-md)}
-.bb-text{flex:1}
-.bb-btn{border:0;border-radius:999px;padding:9px 20px;background:#5a4300;color:#fff1c9;font-weight:700;font-size:15px}
-.bb-later{color:#5a4300}
 
 /* 剛結帳的單（抄單用） */
 .last-slip{margin:4px 4px 10px;padding:12px 14px;border-radius:20px;background:var(--surface);border:2px dashed var(--a400);display:flex;flex-direction:column;gap:8px}

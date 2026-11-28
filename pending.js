@@ -140,41 +140,7 @@ function renderPendingUI() {
   el('phoneBtn').classList.toggle('dim', !S.cart.length);
 }
 
-// ───── 每日備份提醒 ─────
-const KEY_BACKUP_TS = 'tpos_last_backup_ts', KEY_REMIND = 'tpos_remind_hour', KEY_SNOOZE = 'tpos_backup_snooze';
-function lastBackupTs() {
-  const ts = load(KEY_BACKUP_TS); if (ts) return ts;
-  const d = load(KEY_BACKUP); return d ? new Date(d + 'T23:59:59').getTime() : 0;
-}
-const remindHour = () => { const h = load(KEY_REMIND); return h === null ? 19 : h; }; // 預設晚上 7 點；'off' 為關閉
-function backupStatus() {
-  const last = lastBackupTs();
-  const un = S.all.filter(o => (o.ts || 0) > last);
-  const old = un.filter(o => o.date < today()).length;
-  return {n: un.length, old};
-}
-function shouldRemind() {
-  const h = remindHour(); if (h === 'off' || !S.ready) return false;
-  const {n, old} = backupStatus(); if (!n) return false;
-  if ((load(KEY_SNOOZE) || 0) > Date.now()) return false;
-  return old > 0 || new Date().getHours() >= h;
-}
-Object.assign(actions, {
-  backupNow: () => exportBackup(),
-  backupSnooze: () => { save(KEY_SNOOZE, Date.now() + 60 * 60000); },
-  remindSet: d => { save(KEY_REMIND, d.v === 'off' ? 'off' : +d.v); save(KEY_SNOOZE, 0); },
-});
-function renderBackupBanner() {
-  const box = el('backupBanner'); const show = shouldRemind();
-  box.hidden = !show; if (!show) { box.innerHTML = ''; return; }
-  const {n, old} = backupStatus();
-  box.innerHTML = `<span class="bb-text"><b>記得備份</b>　有 ${n} 筆訂單還沒備份${old ? '（包含前幾天的）' : ''}，訂單只存在這台 iPad。</span>
-    <button class="bb-btn" data-action="backupNow">立即備份</button><button class="link-btn bb-later" data-action="backupSnooze">1 小時後再提醒</button>`;
-}
-function renderRemindSetting() {
-  const box = el('remindSetting'); if (!box) return; const h = remindHour();
-  box.innerHTML = [17, 18, 19, 20, 21].map(v => `<button class="chip${h === v ? ' on' : ''}" data-action="remindSet" data-v="${v}">${v}:00</button>`).join('') +
-    `<button class="chip${h === 'off' ? ' on' : ''}" data-action="remindSet" data-v="off">關閉</button>`;
-}
-// 每分鐘檢查一次（App 開著的時候）
-setInterval(() => { if (S.ready) { renderBackupBanner(); if (S.pendOpen || S.screen === 'order') renderPendingUI(); } }, 60 * 1000);
+// 上次備份時間（關帳、下載完整備份時記錄）
+const KEY_BACKUP_TS = 'tpos_last_backup_ts';
+// 每分鐘更新電話單的「快到了／已過時間」
+setInterval(() => { if (S.ready && (S.pendOpen || S.screen === 'order')) renderPendingUI(); }, 60 * 1000);

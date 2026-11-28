@@ -515,7 +515,7 @@ function exportBackup() {
   const now = Date.now();
   const data = {app: 'turtle-pos', version: 3, exportedAt: new Date(now).toISOString(), float: S.float, menu: MENU, pending: S.pending, closings: S.closings, orders: S.all};
   saveFile(`海龜燒POS-備份-${today()}.json`, JSON.stringify(data), 'application/json').then(ok => {
-    if (ok) { save(KEY_BACKUP, today()); save(KEY_BACKUP_TS, now); save(KEY_SNOOZE, 0); render(); }
+    if (ok) { save(KEY_BACKUP, today()); save(KEY_BACKUP_TS, now); render(); }
   });
 }
 el('importFile').addEventListener('change', async e => {
@@ -678,8 +678,6 @@ function render() {
   else if (S.screen === 'month') renderMonth(); else renderMenu();
   if (S.screen === 'order') renderPendingUI();
   if (S.screen === 'stats') renderCloseUI();
-  if (S.screen === 'month') renderRemindSetting();
-  renderBackupBanner();
   renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderCloseModal(); renderToast();
 }
 
