@@ -188,7 +188,7 @@ const actions = {
   clearCart: () => {
     if (S.editId) { actions.editCancel(); return; }
     if (S.pendingId && !confirm('這是電話訂單。清空會把它從購物車拿掉，但「電話待取」裡的那張單還在。\n要清空嗎？')) return;
-    S.cart = []; S.discount = 0; S.customer = ''; S.pendingId = null;
+    S.cart = []; S.discount = 0; S.customer = ''; S.numDone = false; S.pendingId = null;
   },
   toggleDisc: () => { S.discOpen = !S.discOpen; },
   disc: d => { const v = +d.v; S.discount = S.discount === v ? 0 : v; },
@@ -236,7 +236,7 @@ const actions = {
     const now = new Date(); const change = t - total;
     if (S.editId) {
       const r = saveEdit({priced, sub, total, isT, t, change, c});
-      S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
+      S.cart = []; S.customer = ''; S.numDone = false; S.discount = 0; S.discOpen = false; S.checkout = null;
       if (r) {
         setLast(r.o.id);
         S.toast = {kind: 'edit', no: r.o.no + '-' + r.o.editedAt, n: r.o.no, diff: r.diff, transfer: isT};
@@ -251,7 +251,7 @@ const actions = {
       ...(pend ? {phone: true, pcode: pend.code, pickup: pickupLabel(pend)} : {})}, S.day);
     S.all.push(order); DB.put([order]);
     if (pend) removePending(pend.id); S.pendingId = null; setLast(order.id);
-    S.cart = []; S.customer = ''; S.discount = 0; S.discOpen = false; S.checkout = null;
+    S.cart = []; S.customer = ''; S.numDone = false; S.discount = 0; S.discOpen = false; S.checkout = null;
     S.toast = {kind: 'done', no: order.no, change: $(change), name: order.customer, transfer: isT};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3200);
   },
@@ -271,7 +271,7 @@ const actions = {
     const o = S.all.find(x => x.id === S.orderView); if (!o) { S.orderView = null; return; }
     if (!confirm(`確定刪除 ${pad3(o.no)}（${$(o.total)}）？\n刪除後統計和現金對帳都會扣掉這筆。`)) return;
     S.all = S.all.filter(x => x !== o); DB.del([o.id]); S.orderView = null;
-    if (S.editId === o.id) { S.editId = null; S.cart = []; S.customer = ''; S.discount = 0; }
+    if (S.editId === o.id) { S.editId = null; S.cart = []; S.customer = ''; S.numDone = false; S.discount = 0; }
     S.toast = {kind: 'del', no: o.no, order: o};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 8000);
   },
@@ -731,7 +731,7 @@ function render() {
   else if (S.screen === 'month') renderMonth(); else renderMenu();
   if (S.screen === 'order') { renderPendingUI(); renderEditUI(); }
   if (S.screen === 'stats') renderCloseUI();
-  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderCloseModal(); renderToast();
+  renderModal(); renderCheckout(total); renderDayModal(); renderOrderModal(); renderPreModal(); renderPendModal(); renderCloseModal(); renderNumPad(); renderToast();
 }
 
 // 跨日自動換新的一天（App 長時間開著時）
