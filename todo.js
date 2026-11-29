@@ -46,7 +46,7 @@ S.closeOpen = false;
 
 function closeSummary() {
   const o = dayOrders(); const a = agg(o);
-  const expect = S.float + a.cash; const counted = parseInt(S.counted, 10);
+  const expect = S.float + a.cash; const counted = parseInt(S.counted, 10) + S.float;
   return {n: a.n, rev: a.rev, cash: a.cash, transfer: a.transfer, nT: a.nT, disc: a.disc, float: S.float, expect,
     counted: isNaN(counted) ? null : counted, diff: isNaN(counted) ? null : counted - expect};
 }
@@ -82,8 +82,7 @@ function renderCloseModal() {
       <div class="kv"><span>訂單數</span><span>${s.n} 筆</span></div>
       <div class="kv"><span>現金收入</span><span>${$(s.cash)}</span></div>
       <div class="kv"><span>匯款收入</span><span>${$(s.transfer)}${s.nT ? `（${s.nT} 筆）` : ''}</span></div>
-      <div class="kv"><span>實點現金（錢櫃全部）</span><span>${s.counted === null ? '—' : $(s.counted)}</span></div>
-      <div class="kv strong"><span>扣掉零用金 ${$(s.float)}＝實收現金</span><span>${s.counted === null ? '—' : $(s.counted - s.float)}</span></div>
+      <div class="kv strong"><span>實點現金（已扣零用金 ${$(s.float)}）</span><span>${s.counted === null ? '—' : $(s.counted - s.float)}</span></div>
       <div class="kv"><span>差額</span><span class="${s.diff === null ? '' : s.diff === 0 ? 'ok-text' : 'bad-text'}">${fmtDiff(s.diff)}</span></div>
     </div>
     ${s.counted === null ? '<div class="note warn">還沒輸入「實點現金」，建議先點完錢櫃再關帳（也可以直接關）。</div>' : ''}

@@ -156,7 +156,7 @@ async function init() {
     if (DB.db) localStorage.removeItem(KEY_DAY);
   }
   S.float = load(KEY_FLOAT) ?? 3000;
-  const cnt = load(KEY_COUNTED); if (cnt && cnt.date === S.day) S.counted = cnt.v || '';
+  const cnt = load(KEY_COUNTED); if (cnt && cnt.date === S.day) S.counted = cnt.net || !cnt.v ? cnt.v || '' : String(Math.max(0, parseInt(cnt.v, 10) - S.float));
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.ready = true; render();
 }
@@ -326,7 +326,7 @@ el('float').addEventListener('input', e => {
   S.float = parseInt(v || '0', 10) || 0; save(KEY_FLOAT, S.float); render();
 });
 el('counted').addEventListener('input', e => {
-  const v = digits(e.target.value); e.target.value = v; S.counted = v; save(KEY_COUNTED, {date: S.day, v}); render();
+  const v = digits(e.target.value); e.target.value = v; S.counted = v; save(KEY_COUNTED, {date: S.day, v, net: true}); render();
 });
 function setInput(id, v) { const i = el(id); if (document.activeElement !== i && i.value !== v) i.value = v; }
 
@@ -440,8 +440,7 @@ function renderStats() {
   el('cashIn').textContent = $(a.cash);
   el('transferIn').textContent = a.nT ? `${$(a.transfer)}（${a.nT} 筆）` : '$0';
   el('sDisc').textContent = $(a.disc);
-  const counted = parseInt(S.counted, 10); const diff = isNaN(counted) ? null : counted - expect;
-  el('cashNet').textContent = isNaN(counted) ? '—' : $(counted - S.float);
+  const counted = parseInt(S.counted, 10) + S.float; const diff = isNaN(counted) ? null : counted - expect;
   const d = el('diff');
   d.className = 'diff ' + (diff === null ? 'none' : diff === 0 ? 'ok' : 'bad');
   d.textContent = diff === null ? '輸入實點金額' : diff === 0 ? '帳目相符' : (diff > 0 ? '多 ' : '短少 ') + $(Math.abs(diff));
@@ -469,7 +468,7 @@ function pctText(cur, prev) {
 // 每天的現金對帳：實點現金（關帳時存的，今天則用正在輸入的）− 錢櫃應有（零用金＋現金收入，依目前訂單重算）
 function dayCash(date) {
   const c = (S.closings || {})[date]; const isToday = date === today();
-  const raw = c && c.counted != null ? c.counted : isToday && S.counted !== '' ? parseInt(S.counted, 10) : null;
+  const raw = c && c.counted != null ? c.counted : isToday && S.counted !== '' ? parseInt(S.counted, 10) + S.float : null;
   const float = c ? c.float : S.float;
   const expect = float + agg(dayOrders(date)).cash;
   const ok = raw !== null && !isNaN(raw);
