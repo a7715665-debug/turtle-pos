@@ -48,3 +48,15 @@ renderNumPad = function () {
   b.hidden = !on; el('customer').hidden = on;
   if (on) b.innerHTML = `<span class="nb-label">號碼牌</span><span class="nb-v num">${esc(S.customer)}</span><span class="nb-edit">點一下修改</span>`;
 };
+
+// 商品名稱：盡量大，但一定維持一行（太長就自動縮小）
+function fitProdNames() {
+  document.querySelectorAll('.prod .name').forEach(n => {
+    n.style.fontSize = '';
+    let s = parseFloat(getComputedStyle(n).fontSize);
+    while (n.scrollWidth > n.clientWidth && s > 20) { s -= 2; n.style.fontSize = s + 'px'; }
+  });
+}
+const _renderNumPad2 = renderNumPad;
+renderNumPad = function () { _renderNumPad2(); if (S.screen === 'order') fitProdNames(); };
+window.addEventListener('resize', () => { if (S.screen === 'order') fitProdNames(); });

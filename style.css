@@ -32,9 +32,9 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .products section{margin-bottom:22px}
 .products h3{font-family:var(--kai);font-weight:700;font-size:20px;margin:6px 0 12px;color:var(--n800)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.prod{position:relative;text-align:left;border:0;border-radius:28px;padding:18px 20px;min-height:128px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .08s}
+.prod{position:relative;text-align:left;border:0;border-radius:28px;padding:18px 20px;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:8px;transition:transform .08s}
 .prod:active{transform:scale(.97)}
-.prod .name{font-family:var(--kai);font-weight:700;font-size:34px;line-height:1.15}
+.prod .name{font-family:var(--kai);font-weight:700;font-size:44px;line-height:1.1;white-space:nowrap;overflow:hidden;display:block}
 .prod .sub{font-size:17px;opacity:.85}
 .prod .price{font-family:var(--num);font-size:17px;opacity:.85}
 .prod .deal{position:absolute;bottom:20px;right:18px;padding:4px 12px;border-radius:999px;background:var(--s600);color:#fff;font-size:13px;font-weight:700}
@@ -435,10 +435,10 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .np-ok{height:64px;border-radius:20px;font-size:22px}
 #numPad{display:contents}
 /* 號碼牌大字 */
-.num-badge{display:flex;align-items:center;gap:14px;border:0;border-radius:24px;background:var(--a200);color:var(--a800);padding:8px 20px;text-align:left}
+.num-badge{display:flex;align-items:center;gap:14px;border:0;border-radius:24px;background:#fff;color:#1f1d19;box-shadow:inset 0 0 0 2px #1f1d19;padding:8px 20px;text-align:left}
 .num-badge[hidden]{display:none}
 .nb-label{font-family:var(--kai);font-weight:700;font-size:20px}
 .nb-v{font-size:52px;line-height:1.05;letter-spacing:2px}
 .nb-edit{margin-left:auto;font-size:13px;opacity:.7}
-.ls-num{display:inline-flex;align-items:center;gap:8px;padding:4px 16px;border-radius:18px;background:var(--a200);color:var(--a800);font-family:var(--kai);font-weight:700;font-size:16px}
+.ls-num{display:inline-flex;align-items:center;gap:8px;padding:4px 16px;border-radius:18px;background:#fff;color:#1f1d19;box-shadow:inset 0 0 0 2px #1f1d19;font-family:var(--kai);font-weight:700;font-size:16px}
 .ls-num b{font-size:40px;line-height:1.05;font-weight:400}
