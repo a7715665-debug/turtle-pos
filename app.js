@@ -207,6 +207,18 @@ const actions = {
     const m = S.modal; const ls = multiLines(m); if (!ls.length) return;
     ls.forEach(addLine); S.modal = null;
   },
+  // 加入後留在畫面，直接選下一份
+  mAddNext: () => {
+    const m = S.modal; if (m.picks.length !== 2) return;
+    addLine({pid: m.pid, flavors: [...m.picks], qty: m.qty});
+    m.added = (m.added || 0) + m.qty; m.picks = []; m.qty = 1;
+  },
+  mDone: () => {
+    const m = S.modal;
+    if (m.picks.length === 2) actions.mAddNext();
+    else if (m.picks.length === 1 && !confirm('這一份只選了 1 個口味，還沒加入。\n要放棄這一份嗎？')) return;
+    S.modal = null;
+  },
   mDec: () => { S.modal.qty = Math.max(1, S.modal.qty - 1); },
   mAdd: () => {
     const m = S.modal; if (m.picks.length !== 2) return;
@@ -626,7 +638,9 @@ function renderModal() {
     <div class="fs-foot">
       <div class="big-stepper"><button data-action="mDec">−</button><span>${m.qty}</span><button data-action="mInc">+</button></div>
       <span class="unit">${$(up)} / 份</span>
-      <button class="add-btn${full ? '' : ' dim'}" data-action="mAdd"><span>${full ? (m.editKey ? '更新' : '加入訂單') : `再選 ${2 - m.picks.length} 個口味`}</span><span class="num">${$(up * m.qty)}</span></button>
+      ${m.editKey ? `<button class="add-btn${full ? '' : ' dim'}" data-action="mAdd"><span>${full ? '更新' : `再選 ${2 - m.picks.length} 個口味`}</span><span class="num">${$(up * m.qty)}</span></button>`
+      : `<button class="add-btn next${full ? '' : ' dim'}" data-action="mAddNext"><span>${full ? '加入訂單・下一份' : `再選 ${2 - m.picks.length} 個口味`}</span><span class="num">${$(up * m.qty)}</span></button>
+      <button class="done-btn" data-action="mDone"><span>完成</span>${m.added ? `<small>已加 ${m.added} 份</small>` : ''}</button>`}
     </div></div></div>`;
 }
 
