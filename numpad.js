@@ -37,3 +37,14 @@ function renderNumPad() {
       <button class="primary-btn np-ok" data-action="npOk">開始點餐</button></div>
   </div></div>`;
 }
+
+// 號碼牌：純數字就用大號字顯示在訂單上，點一下可以改
+const isNumTag = v => /^\d{1,4}$/.test(v || '');
+actions.npEdit = () => { S.numPad = {v: S.customer || '', then: null}; };
+const _renderNumPad = renderNumPad;
+renderNumPad = function () {
+  _renderNumPad();
+  const b = el('numBadge'); const on = isNumTag(S.customer);
+  b.hidden = !on; el('customer').hidden = on;
+  if (on) b.innerHTML = `<span class="nb-label">號碼牌</span><span class="nb-v num">${esc(S.customer)}</span><span class="nb-edit">點一下修改</span>`;
+};

@@ -434,3 +434,11 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .np-skip{border:0;border-radius:20px;background:var(--n200);font-weight:700;font-size:17px;color:var(--text)}
 .np-ok{height:64px;border-radius:20px;font-size:22px}
 #numPad{display:contents}
+/* 號碼牌大字 */
+.num-badge{display:flex;align-items:center;gap:14px;border:0;border-radius:24px;background:var(--a200);color:var(--a800);padding:8px 20px;text-align:left}
+.num-badge[hidden]{display:none}
+.nb-label{font-family:var(--kai);font-weight:700;font-size:20px}
+.nb-v{font-size:52px;line-height:1.05;letter-spacing:2px}
+.nb-edit{margin-left:auto;font-size:13px;opacity:.7}
+.ls-num{display:inline-flex;align-items:center;gap:8px;padding:4px 16px;border-radius:18px;background:var(--a200);color:var(--a800);font-family:var(--kai);font-weight:700;font-size:16px}
+.ls-num b{font-size:40px;line-height:1.05;font-weight:400}

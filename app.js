@@ -331,7 +331,7 @@ function renderOrder(priced, sub, total) {
     PRODUCTS.filter(p => p.group === g && onSale(p)).map(p => {
       const n = S.cart.filter(c => c.pid === p.id).reduce((a, c) => a + c.qty, 0);
       return `<button class="prod tone-${p.tone}" data-action="product" data-id="${p.id}">
-        <div style="display:flex;flex-direction:column;gap:2px"><span class="name">${esc(pName(p))}</span><span class="sub">${esc(p.sub || '')}</span></div>
+        <div style="display:flex;flex-direction:column;gap:2px"><span class="name">${esc(pName(p))}</span></div>
         <span class="price">${$(p.price)}</span>
         ${p.deal && hasFlavored ? `<span class="deal">$${p.deal} 適用</span>` : ''}
         ${p.bulk ? (n % (p.bulk.buy + p.bulk.free) >= p.bulk.buy ? '<span class="deal">下一件免費</span>' : n >= p.bulk.buy + p.bulk.free ? `<span class="deal">已送 ${Math.floor(n / (p.bulk.buy + p.bulk.free)) * p.bulk.free} 件</span>` : '') : ''}

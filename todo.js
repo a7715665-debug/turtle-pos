@@ -27,9 +27,10 @@ function slipItems(items) {
 function lastSlipHtml() {
   const o = S.lastId && S.all.find(x => x.id === S.lastId);
   if (!o || o.date !== S.day) return '';
-  const meta = [o.customer ? `<b>${esc(o.customer)}</b>` : '', o.time, o.phone ? `電話單 ${esc(o.pcode || '')}` : '', o.pay === 'transfer' ? '匯款' : ''].filter(Boolean).join(' · ');
+  const isNum = isNumTag(o.customer);
+  const meta = [o.customer && !isNum ? `<b>${esc(o.customer)}</b>` : '', o.time, o.phone ? `電話單 ${esc(o.pcode || '')}` : '', o.pay === 'transfer' ? '匯款' : ''].filter(Boolean).join(' · ');
   return `<div class="last-slip">
-    <div class="ls-head"><span class="ls-tag">剛結帳</span><span class="ls-no num">${pad3(o.no)}</span><span class="ls-meta">${meta}</span></div>
+    <div class="ls-head"><span class="ls-tag">剛結帳</span>${isNum ? `<span class="ls-num">號碼牌<b class="num">${esc(o.customer)}</b></span>` : ''}<span class="ls-no num">${pad3(o.no)}</span><span class="ls-meta">${meta}</span></div>
     <div class="ls-items">${slipItems(o.items)}</div>
     <button class="primary-btn next-btn" data-action="nextOrder">下一單</button>
     <div class="note">直接點左邊商品也會開始下一單</div>
