@@ -22,6 +22,8 @@ Object.assign(actions, {
   npOk: () => npStart(S.numPad ? S.numPad.v : ''),
   npSkip: () => npStart(''),
   npClose: () => { S.numPad = null; },
+  npQuick: d => { if (S.numPad) npStart(d.v); },
+  npKeypad: () => { if (S.numPad) S.numPad.keypad = true; },
 });
 
 function renderNumPad() {
@@ -29,12 +31,18 @@ function renderNumPad() {
   if (!p || S.screen !== 'order') { box.innerHTML = ''; return; }
   const keys = ['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k =>
     `<button data-action="npKey" data-k="${k}"${k === 'C' ? ' class="np-c"' : ''}>${k === 'C' ? '清除' : k}</button>`).join('');
-  box.innerHTML = `<div class="np-wrap${box.innerHTML ? '' : ' anim'}"><div class="np-sheet">
-    <div class="np-head"><span class="np-title">新的一單・號碼牌</span><button class="close" data-action="npClose">×</button></div>
+  const quick = ['6', '9', '10', '11', '12', '13'];
+  const body = p.keypad ? `
     <div class="np-show num${p.v ? '' : ' empty'}">${p.v || '輸入號碼'}</div>
     <div class="np-keys">${keys}</div>
     <div class="np-foot"><button class="np-skip" data-action="npSkip">不用號碼</button>
-      <button class="primary-btn np-ok" data-action="npOk">開始點餐</button></div>
+      <button class="primary-btn np-ok" data-action="npOk">開始點餐</button></div>` : `
+    <div class="np-quick">${quick.map(n => `<button class="num" data-action="npQuick" data-v="${n}">${n}</button>`).join('')}</div>
+    <div class="np-foot"><button class="np-skip" data-action="npSkip">不用號碼</button>
+      <button class="np-other" data-action="npKeypad">輸入其他號碼</button></div>`;
+  box.innerHTML = `<div class="np-wrap${box.innerHTML ? '' : ' anim'}"><div class="np-sheet">
+    <div class="np-head"><span class="np-title">新號碼單</span><button class="close" data-action="npClose">×</button></div>
+    ${body}
   </div></div>`;
 }
 
