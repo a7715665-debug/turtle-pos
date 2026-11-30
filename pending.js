@@ -50,7 +50,7 @@ Object.assign(actions, {
     if (!p) { p = {id: 'pd' + Date.now().toString(36), code: nextPendCode(), createdAt: Date.now()}; S.pending.push(p); }
     Object.assign(p, {name, date: f.date, time: f.time, cart: clone(S.cart).map(({key, ...l}) => l), discount: S.discount});
     savePending();
-    S.cart = []; S.customer = ''; S.numDone = false; S.discount = 0; S.discOpen = false; S.pendingId = null; S.pre = null;
+    S.cart = []; S.customer = ''; S.numDone = false; S.phoneStart = false; S.discount = 0; S.discOpen = false; S.pendingId = null; S.pre = null;
     S.toast = {kind: 'pend', no: p.code + p.createdAt, code: p.code, name: p.name, when: pickupLabel(p)};
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3500);
   },
@@ -66,12 +66,12 @@ Object.assign(actions, {
     const p = pendingById(d.id); if (!p) return;
     if (!confirm(`取消「${p.name}」的電話訂單（${p.code}，${$(pendTotal(p))}）？\n取消後無法復原。`)) return;
     removePending(p.id);
-    if (S.pendingId === p.id) { S.pendingId = null; S.cart = []; S.customer = ''; S.numDone = false; S.discount = 0; }
+    if (S.pendingId === p.id) { S.pendingId = null; S.cart = []; S.customer = ''; S.numDone = false; S.phoneStart = false; S.discount = 0; }
   },
   pendDetach: () => { // 放回待取：把購物車目前的內容存回那張電話訂單
     const p = pendingById(S.pendingId); if (!p) { S.pendingId = null; return; }
     Object.assign(p, {cart: clone(S.cart).map(({key, ...l}) => l), discount: S.discount, name: S.customer || p.name});
-    savePending(); S.cart = []; S.customer = ''; S.numDone = false; S.discount = 0; S.discOpen = false; S.pendingId = null;
+    savePending(); S.cart = []; S.customer = ''; S.numDone = false; S.phoneStart = false; S.discount = 0; S.discOpen = false; S.pendingId = null;
   },
 });
 

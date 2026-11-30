@@ -17,7 +17,7 @@ Object.assign(actions, {
   },
   editCancel: () => {
     if (!confirm('放棄這次的修改？原本的訂單不會變。')) return;
-    S.cart = []; S.customer = ''; S.numDone = false; S.discount = 0; S.discOpen = false; S.editId = null;
+    S.cart = []; S.customer = ''; S.numDone = false; S.phoneStart = false; S.discount = 0; S.discOpen = false; S.editId = null;
   },
 });
 

@@ -1,5 +1,5 @@
 // 離線快取：App 本體先取網路、失敗再用快取；字型用快取優先
-const CACHE = 'tpos-v29';
+const CACHE = 'tpos-v30';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'menu-editor.js', 'pending.js', 'todo.js', 'edit.js','numpad.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

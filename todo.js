@@ -32,12 +32,16 @@ function lastSlipHtml() {
   return `<div class="last-slip">
     <div class="ls-head">${isNum ? `<span class="ls-num">號碼牌<b class="num">${esc(o.customer)}</b></span>` : ''}<span class="ls-no num">${pad3(o.no)}</span><span class="ls-meta">${meta}</span></div>
     <div class="ls-items">${slipItems(o.items)}</div>
-    <button class="primary-btn next-btn" data-action="nextOrder">下一單</button>
+    <div class="pay-row slip-row"><button class="primary-btn next-btn" data-action="nextOrder">下一單</button>
+      <button class="phone-btn" data-action="slipPhone"><span>電話訂單</span><small>點好商品再存單</small></button></div>
+    ${S.pending.length ? `<button class="link-btn slip-pend" data-action="pendOpen">查看電話待取（${S.pending.length}）</button>` : ''}
     <div class="note">直接點左邊商品也會開始下一單</div>
   </div>`;
 }
 
 actions.nextOrder = () => setLast(null);
+// 剛結帳畫面直接開電話訂單：收起這張單、不問號碼牌，點好商品後按下方「電話訂單」存起來
+actions.slipPhone = () => { setLast(null); S.numDone = true; S.phoneStart = true; };
 
 // ───── 關帳 ─────
 const KEY_CLOSE = 'tpos_closings';
