@@ -8,6 +8,9 @@ function setLast(id) { S.lastId = id; save(KEY_LAST, id); }
 
 // 口味是主角：大字色塊；商品名稱、數量放旁邊
 function slipItems(items) {
+  // 照菜單順序排：海龜燒在上、海龜的家在下，其他品項接在後面
+  const rank = pid => { const i = PRODUCTS.findIndex(p => p.id === pid); return i < 0 ? 999 : i; };
+  items = items.map((l, i) => ({l, i})).sort((a, b) => rank(a.l.pid) - rank(b.l.pid) || a.i - b.i).map(x => x.l);
   return items.map(l => {
     const p = P[l.pid];
     const name = p ? pName(p) : l.pid;
