@@ -237,6 +237,7 @@ const actions = {
     }
     const cur = c.tendered;
     if (d.k === '⌫') S.checkout.tendered = cur.slice(0, -1);
+    else if (d.k === '+10') S.checkout.tendered = String(Math.min(999999, (parseInt(cur, 10) || 0) + 10));
     else if ((cur + d.k).length <= 6) S.checkout.tendered = (cur === '' || cur === '0') ? d.k.replace(/^0+/, '') || '' : cur + d.k;
   },
   quick: d => { S.checkout.tendered = d.v; },
@@ -649,7 +650,7 @@ function renderCheckout(total) {
   const isT = c.method === 'transfer';
   const seg = `<div class="seg">${[['cash', '現金'], ['transfer', '匯款']].map(([m, n]) =>
     `<button class="${c.method === m ? 'on' : ''}" data-action="coMethod" data-m="${m}">${n}</button>`).join('')}</div>`;
-  const keys = `<div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k => `<button data-action="key" data-k="${k}"${isT && k === '00' ? ' disabled style="visibility:hidden"' : ''}>${k}</button>`).join('')}</div>`;
+  const keys = `<div class="keys">${['1','2','3','4','5','6','7','8','9','+10','0','⌫'].map(k => `<button data-action="key" data-k="${k}"${isT && k === '+10' ? ' disabled style="visibility:hidden"' : ''}>${k}</button>`).join('')}</div>`;
   let left, right;
   if (isT) {
     left = `<div class="co-box due"><span class="k">應收（請客人匯款）</span><span class="v">${$(total)}</span></div>
