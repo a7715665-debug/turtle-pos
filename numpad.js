@@ -17,7 +17,7 @@ Object.assign(actions, {
     const p = S.numPad; if (!p) return;
     if (d.k === '⌫') p.v = p.v.slice(0, -1);
     else if (d.k === 'C') p.v = '';
-    else if (p.v.length < 4) p.v = (p.v + d.k).replace(/^0+(?=\d)/, '');
+    else if (p.v.length < 4) p.v = p.v + d.k; // 保留開頭的 0（號碼可能是 012）
   },
   npOk: () => npStart(S.numPad ? S.numPad.v : ''),
   npSkip: () => npStart(''),
