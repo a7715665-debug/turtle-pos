@@ -453,3 +453,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .np-other{height:64px;border:0;border-radius:20px;background:var(--text);color:var(--bg);font-family:var(--kai);font-weight:700;font-size:20px}
 .slip-row .next-btn{height:76px;border-radius:24px}
 .slip-pend{align-self:center;font-size:16px}
+/* 結帳：右半邊大按鈕，鍵盤收在小按鈕裡 */
+.co-big-pay{flex:1;min-height:260px;border-radius:32px;font-size:44px;letter-spacing:.1em}
+.co-keys-toggle{height:52px;border:0;border-radius:18px;background:var(--n100);color:var(--n800);font-weight:700;font-size:16px}
+.co-keys-toggle:active{background:var(--n200)}

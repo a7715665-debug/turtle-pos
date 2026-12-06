@@ -194,6 +194,7 @@ const actions = {
   disc: d => { const v = +d.v; S.discount = S.discount === v ? 0 : v; },
   openCheckout: d => { if (S.cart.length) S.checkout = {tendered: '', method: d.m === 'transfer' ? 'transfer' : 'cash', ref: ''}; },
   coMethod: d => { S.checkout.method = d.m; },
+  coKeys: () => { S.checkout.keypad = !S.checkout.keypad; },
   // 口味選擇
   mClose: () => { S.modal = null; },
   mSlot: d => { S.modal.picks.splice(+d.i, 1); },
@@ -651,13 +652,18 @@ function renderCheckout(total) {
   const seg = `<div class="seg">${[['cash', '現金'], ['transfer', '匯款']].map(([m, n]) =>
     `<button class="${c.method === m ? 'on' : ''}" data-action="coMethod" data-m="${m}">${n}</button>`).join('')}</div>`;
   const keys = `<div class="keys">${['1','2','3','4','5','6','7','8','9','+10','0','⌫'].map(k => `<button data-action="key" data-k="${k}"${isT && k === '+10' ? ' disabled style="visibility:hidden"' : ''}>${k}</button>`).join('')}</div>`;
+  // 平常不用輸入金額：右半邊是一個大結帳按鈕，要找零才打開鍵盤
+  const hideKeys = `<button class="co-keys-toggle" data-action="coKeys">收起鍵盤</button>`;
+  const bigPay = (label, ok, keysLabel) => `<button class="primary-btn co-big-pay${ok ? '' : ' dim'}" data-action="coPay">${label}</button>
+      <button class="co-keys-toggle" data-action="coKeys">⌨︎ ${keysLabel}</button>`;
   let left, right;
   if (isT) {
     left = `<div class="co-box due"><span class="k">應收（請客人匯款）</span><span class="v">${$(total)}</span></div>
       <div class="co-box"><span class="k">匯款帳號末五碼（選填，方便之後對帳）</span><span class="v ref">${c.ref ? esc(c.ref) : '<span class="ph">—————</span>'}</span></div>
       <div class="note">確認客人的匯款已經入帳，或看過轉帳成功畫面後，再按完成。</div>
-      <button class="primary-btn" data-action="coPay">已確認收到匯款</button>`;
-    right = `<div class="co-hint">用鍵盤輸入末五碼</div>${keys}`;
+      ${c.keypad ? '<button class="primary-btn" data-action="coPay">已確認收到匯款</button>' : ''}`;
+    right = c.keypad ? `<div class="co-hint">用鍵盤輸入末五碼</div>${keys}${hideKeys}`
+      : bigPay('已確認收到匯款', true, '輸入匯款末五碼');
   } else {
     const t = parseInt(c.tendered || '0', 10); const change = t - total;
     const qs = []; const addQ = v => { if (v > total && !qs.includes(v)) qs.push(v); };
@@ -668,10 +674,10 @@ function renderCheckout(total) {
     left = `<div class="co-box due"><span class="k">應收</span><span class="v">${$(total)}</span></div>
       <div class="co-box"><span class="k">收款</span><span class="v">${c.tendered ? $(t) : `${$(total)} <small class="co-exact">收剛好</small>`}</span></div>
       <div class="co-box chg"><span class="k">找零</span><span class="v${c.tendered && change >= 0 ? ' ok' : ''}">${changeText}</span></div>
-      <button class="primary-btn${ok ? '' : ' dim'}" data-action="coPay">結帳</button>`;
-    right = `<div class="co-hint">要找零才需要按：客人給的鈔票或金額</div>
+      ${c.keypad ? `<button class="primary-btn${ok ? '' : ' dim'}" data-action="coPay">結帳</button>` : ''}`;
+    right = c.keypad ? `<div class="co-hint">要找零才需要按：客人給的鈔票或金額</div>
       <div class="quick">${qs.map(v => `<button class="${t === v ? 'on' : ''}" data-action="quick" data-v="${v}">${$(v)}</button>`).join('')}</div>
-      ${keys}`;
+      ${keys}${hideKeys}` : bigPay('結帳', ok, '要找零？輸入收款金額');
   }
   const eo = editOrder();
   if (eo) {
@@ -681,6 +687,7 @@ function renderCheckout(total) {
       ${isT ? `<div class="co-box"><span class="k">匯款帳號末五碼（選填）</span><span class="v ref">${c.ref ? esc(c.ref) : '<span class="ph">—————</span>'}</span></div>` : ''}
       <button class="primary-btn" data-action="coPay">儲存修改</button>`;
     if (!isT) right = `<div class="co-hint">修改不會產生新單號，統計和現金對帳會自動改成新的金額。<br><br>差額請直接跟客人多收或退還。</div>`;
+    else right = `<div class="co-hint">用鍵盤輸入末五碼</div>${keys}`;
   }
   box.innerHTML = `<div class="scrim${box.innerHTML ? '' : ' anim'}"><div class="sheet co-sheet">
     <div class="co-left">
